@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  # SentinelCore Backend
+  sentinelcore:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://sentinelcore:password@postgres:5432/sentinelcore
+      - DATABASE_ENCRYPTION_KEY=${DATABASE_ENCRYPTION_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - SECRET_KEY=${SECRET_KEY}
+    depends_on:
+      - postgres
+    volumes:
+      - ./backend:/app/backend
+    networks:
+      - sentinelcore-network
+    restart: unless-stopped
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=sentinelcore
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=sentinelcore
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - sentinelcore-network
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+
+  # Optional: pgAdmin for database management
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@sentinelcore.local
+      - PGADMIN_DEFAULT_PASSWORD=admin
+    ports:
+      - "5050:80"
+    networks:
+      - sentinelcore-network
+    restart: unless-stopped
+
+networks:
+  sentinelcore-network:
+    driver: bridge
+
+volumes:
+  postgres-data:

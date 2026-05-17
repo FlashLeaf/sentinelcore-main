@@ -1,0 +1,41 @@
+{
+  "version": "2.0",
+  "policies": {
+    "default": {
+      "ttl_hours": 24,
+      "redaction_rules": {
+        "email": true,
+        "ssn": true,
+        "phone": true,
+        "credit_card": true,
+        "person_names": true,
+        "ip_address": false
+      },
+      "blocked_keywords": ["password", "social security"]
+    },
+    "strict": {
+      "ttl_hours": 1,
+      "redaction_rules": {
+        "email": true,
+        "ssn": true,
+        "phone": true,
+        "credit_card": true,
+        "person_names": true,
+        "ip_address": true
+      },
+      "blocked_keywords": ["password", "social security", "credit_card", "bank account", "secret key"]
+    },
+    "open": {
+      "ttl_hours": 168,
+      "redaction_rules": {
+        "email": false,
+        "ssn": true,
+        "phone": false,
+        "credit_card": true,
+        "person_names": false,
+        "ip_address": false
+      },
+      "blocked_keywords": ["password"]
+    }
+  }
+}

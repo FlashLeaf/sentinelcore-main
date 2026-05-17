@@ -1,0 +1,168 @@
+"""Policy enforcement engine with per-policy-tag support."""
+import json
+import yaml
+from typing import Dict, List, Optional
+from pathlib import Path
+
+
+class PolicyEngine:
+    """Policy enforcement engine supporting multiple named policies.
+    
+    Each policy defines its own TTL, redaction rules, and blocked keywords,
+    enabling fine-grained governance (e.g., 'strict' for financial data,
+    'open' for casual chat).
+    """
+    
+    DEFAULT_POLICY = {
+        "ttl_hours": 24,
+        "redaction_rules": {
+            "email": True,
+            "ssn": True,
+            "phone": True,
+            "credit_card": True,
+            "person_names": True,
+            "ip_address": False
+        },
+        "blocked_keywords": ["password", "social security"]
+    }
+    
+    def __init__(self, rules_path: Optional[str] = None):
+        """
+        Initialize policy engine with rules.
+        
+        Args:
+            rules_path: Path to policy rules JSON/YAML file (optional)
+        """
+        self.rules_path = Path(rules_path) if rules_path else None
+        self.rules = self._load_rules()
+    
+    def _load_rules(self) -> dict:
+        """Load policy rules from JSON or YAML file."""
+        if not self.rules_path or not self.rules_path.exists():
+            return {
+                "version": "2.0",
+                "policies": {
+                    "default": self.DEFAULT_POLICY.copy()
+                }
+            }
+        
+        with open(self.rules_path, 'r') as f:
+            content = f.read()
+        
+        # Support both JSON and YAML
+        if self.rules_path.suffix in ('.yaml', '.yml'):
+            rules = yaml.safe_load(content)
+        else:
+            rules = json.loads(content)
+        
+        # Handle v1 schema (flat rules without "policies" key)
+        if "policies" not in rules:
+            rules = {
+                "version": "2.0",
+                "policies": {
+                    "default": {
+                        "ttl_hours": rules.get("default_ttl_hours", 24),
+                        "redaction_rules": rules.get("redaction_rules", {}),
+                        "blocked_keywords": rules.get("blocked_keywords", [])
+                    }
+                }
+            }
+        
+        return rules
+    
+    def reload_rules(self):
+        """Reload rules from file (for dynamic updates)."""
+        self.rules = self._load_rules()
+    
+    def _get_policy(self, policy_tag: str = "default") -> dict:
+        """Get a specific policy by tag, falling back to default."""
+        policies = self.rules.get("policies", {})
+        return policies.get(policy_tag, policies.get("default", self.DEFAULT_POLICY))
+    
+    def get_available_policies(self) -> List[str]:
+        """Return list of available policy tag names."""
+        return list(self.rules.get("policies", {}).keys())
+    
+    def is_allowed(self, prompt: str, policy_tag: str = "default") -> tuple:
+        """
+        Check if prompt is allowed by policy.
+        
+        Args:
+            prompt: User prompt to check
+            policy_tag: Which policy to enforce
+            
+        Returns:
+            Tuple of (is_allowed, violation_reason)
+        """
+        policy = self._get_policy(policy_tag)
+        prompt_lower = prompt.lower()
+        
+        blocked_keywords = policy.get("blocked_keywords", [])
+        for keyword in blocked_keywords:
+            if keyword.lower() in prompt_lower:
+                return False, f"Blocked keyword detected: '{keyword}' (policy: {policy_tag})"
+        
+        return True, None
+    
+    def get_ttl(self, policy_tag: str = "default") -> int:
+        """
+        Get TTL for a specific policy tag.
+        
+        Args:
+            policy_tag: Policy identifier
+            
+        Returns:
+            TTL in hours
+        """
+        policy = self._get_policy(policy_tag)
+        return policy.get("ttl_hours", 24)
+    
+    def get_redaction_rules(self, policy_tag: str = "default") -> Dict[str, bool]:
+        """Get active redaction rules for a specific policy tag."""
+        policy = self._get_policy(policy_tag)
+        return policy.get("redaction_rules", {})
+    
+    def should_redact(self, pii_type: str, policy_tag: str = "default") -> bool:
+        """
+        Check if a PII type should be redacted under a given policy.
+        
+        Args:
+            pii_type: Type of PII (email, ssn, phone, etc.)
+            policy_tag: Policy to check against
+            
+        Returns:
+            True if should redact
+        """
+        rules = self.get_redaction_rules(policy_tag)
+        return rules.get(pii_type, False)
+    
+    def get_policy_summary(self, policy_tag: str = "default") -> dict:
+        """Get a human-readable summary of a policy for audit logs."""
+        policy = self._get_policy(policy_tag)
+        return {
+            "policy_tag": policy_tag,
+            "ttl_hours": policy.get("ttl_hours", 24),
+            "redaction_types_enabled": [
+                k for k, v in policy.get("redaction_rules", {}).items() if v
+            ],
+            "blocked_keyword_count": len(policy.get("blocked_keywords", []))
+        }
+    
+    def save_rules(self, rules: dict, path: Optional[str] = None):
+        """Save rules back to file (for dashboard editor)."""
+        target = Path(path) if path else self.rules_path
+        if not target:
+            raise ValueError("No rules path specified")
+        
+        with open(target, 'w') as f:
+            if target.suffix in ('.yaml', '.yml'):
+                yaml.dump(rules, f, default_flow_style=False)
+            else:
+                json.dump(rules, f, indent=2)
+        
+        self.rules = rules
+
+
+# Global instance
+from backend.config import settings
+policy_engine = PolicyEngine(settings.policy_rules_path)
