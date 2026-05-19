@@ -75,24 +75,36 @@ st.markdown("""
 
 
 # ─── API Helpers ─────────────────────────────────────────────────────────────
+def get_headers():
+    headers = {}
+    if "token" in st.session_state:
+        headers["Authorization"] = f"Bearer {st.session_state['token']}"
+    return headers
+
 def api_get(endpoint: str) -> dict:
     """Safe API GET request."""
     try:
-        resp = requests.get(f"{API_BASE}{endpoint}", timeout=5)
+        resp = requests.get(f"{API_BASE}{endpoint}", headers=get_headers(), timeout=5)
         resp.raise_for_status()
         return resp.json()
     except Exception as e:
         return {"error": str(e)}
 
 
-def api_post(endpoint: str, data: dict) -> dict:
+def api_post(endpoint: str, data: dict = None, data_type: str = "json") -> dict:
     """Safe API POST request."""
     try:
-        resp = requests.post(f"{API_BASE}{endpoint}", json=data, timeout=10)
+        if data_type == "form":
+            resp = requests.post(f"{API_BASE}{endpoint}", data=data, headers=get_headers(), timeout=10)
+        else:
+            resp = requests.post(f"{API_BASE}{endpoint}", json=data, headers=get_headers(), timeout=10)
         resp.raise_for_status()
         return resp.json()
     except requests.exceptions.HTTPError as e:
-        return {"error": e.response.json().get("detail", str(e))}
+        try:
+            return {"error": e.response.json().get("detail", str(e))}
+        except:
+            return {"error": str(e)}
     except Exception as e:
         return {"error": str(e)}
 
@@ -100,17 +112,66 @@ def api_post(endpoint: str, data: dict) -> dict:
 def api_delete(endpoint: str) -> dict:
     """Safe API DELETE request."""
     try:
-        resp = requests.delete(f"{API_BASE}{endpoint}", timeout=5)
+        resp = requests.delete(f"{API_BASE}{endpoint}", headers=get_headers(), timeout=5)
         resp.raise_for_status()
         return resp.json()
     except Exception as e:
         return {"error": str(e)}
 
 
+# ─── Auth Guard ──────────────────────────────────────────────────────────────
+if "token" not in st.session_state:
+    st.markdown('<div class="main-header">🛡️ SentinelCore Login</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-header">Please authenticate to continue</div>', unsafe_allow_html=True)
+    
+    tab1, tab2 = st.tabs(["Login", "Register"])
+    
+    with tab1:
+        with st.form("login_form"):
+            l_username = st.text_input("User ID")
+            l_password = st.text_input("Password", type="password")
+            submitted = st.form_submit_button("Login")
+            
+            if submitted:
+                res = api_post("/auth/token", {"username": l_username, "password": l_password}, data_type="form")
+                if "error" in res:
+                    st.error(f"Login failed: {res['error']}")
+                else:
+                    st.session_state["token"] = res["access_token"]
+                    # Get user info
+                    me = api_get("/auth/me")
+                    if "error" not in me:
+                        st.session_state["user_id"] = me["user_id"]
+                        st.session_state["role"] = me["role"]
+                    st.rerun()
+                    
+    with tab2:
+        with st.form("register_form"):
+            r_username = st.text_input("User ID")
+            r_password = st.text_input("Password", type="password")
+            r_role = st.selectbox("Role", ["user", "admin"])
+            reg_submit = st.form_submit_button("Register")
+            
+            if reg_submit:
+                res = api_post("/auth/register", {"user_id": r_username, "password": r_password, "role": r_role})
+                if "error" in res:
+                    st.error(f"Registration failed: {res['error']}")
+                else:
+                    st.success("Registered successfully! Please login.")
+                    
+    st.stop()
+
+
 # ─── Sidebar ─────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown("# 🛡️ SentinelCore")
     st.markdown("**Confidential AI Dashboard**")
+    
+    st.info(f"👤 Logged in as: **{st.session_state.get('user_id')}**\n\n🛡️ Role: **{st.session_state.get('role')}**")
+    if st.button("🚪 Logout"):
+        st.session_state.clear()
+        st.rerun()
+        
     st.divider()
     
     # Health check
@@ -209,7 +270,6 @@ elif page == "💬 Inference":
     col1, col2 = st.columns([2, 1])
     
     with col1:
-        user_id = st.text_input("User ID", value="demo_user", key="infer_user")
         prompt = st.text_area("Prompt", placeholder="Enter your prompt here...", height=120)
         policy_tag = st.selectbox("Policy Tag", ["default", "strict", "open"])
         
@@ -217,7 +277,6 @@ elif page == "💬 Inference":
             if prompt:
                 with st.spinner("Processing..."):
                     result = api_post("/infer", {
-                        "user_id": user_id,
                         "prompt": prompt,
                         "policy_tag": policy_tag
                     })
@@ -318,6 +377,24 @@ elif page == "📋 Audit Logs":
                 
                 # Hash chain info
                 st.caption(f"Hash: `{log.get('log_hash', 'N/A')[:16]}...` | Prev: `{log.get('prev_hash', 'N/A')[:16]}...`")
+        
+        st.divider()
+        st.subheader("📥 Export Compliance Report")
+        if st.button("Generate CSV Report"):
+            with st.spinner("Generating report..."):
+                try:
+                    resp = requests.get(f"{API_BASE}/audit/export", headers=get_headers())
+                    if resp.status_code == 200:
+                        st.download_button(
+                            label="⬇️ Download CSV",
+                            data=resp.content,
+                            file_name="sentinelcore_compliance_report.csv",
+                            mime="text/csv"
+                        )
+                    else:
+                        st.error(f"Failed to export: {resp.text}")
+                except Exception as e:
+                    st.error(f"Error exporting: {e}")
     else:
         st.info("No audit logs found.")
 
@@ -451,6 +528,17 @@ elif page == "🔒 TEE Status":
             for claim in claims:
                 verified = "✅" if claim.get("verified") else "❌"
                 st.markdown(f"{verified} **{claim.get('name', '')}:** `{claim.get('value', '')}`")
+                
+            st.divider()
+            st.subheader("🔐 Cryptographic Controls")
+            st.warning("Rotating the master key will decrypt and re-encrypt all memory securely.")
+            if st.button("🔄 Rotate Master Key", type="primary"):
+                with st.spinner("Rotating keys and re-encrypting data..."):
+                    res = api_post("/crypto/rotate_key")
+                if "error" not in res:
+                    st.success(f"✅ Key rotated successfully! Re-encrypted {res.get('memories_reencrypted', 0)} memories.")
+                else:
+                    st.error(f"Failed to rotate key: {res['error']}")
         
         st.divider()
         st.subheader("Raw Attestation Report")

@@ -17,6 +17,22 @@ def client():
     init_db()
     return TestClient(app)
 
+@pytest.fixture(scope="module")
+def admin_headers(client):
+    uid = f"admin_{int(time.time()*1000)}"
+    client.post("/auth/register", json={"user_id": uid, "password": "password123", "role": "admin"})
+    r = client.post("/auth/token", data={"username": uid, "password": "password123"})
+    token = r.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+@pytest.fixture(scope="module")
+def user_headers(client):
+    uid = f"user_{int(time.time()*1000)}"
+    client.post("/auth/register", json={"user_id": uid, "password": "password123", "role": "user"})
+    r = client.post("/auth/token", data={"username": uid, "password": "password123"})
+    token = r.json()["access_token"]
+    return {"Authorization": f"Bearer {token}", "user_id": uid}
+
 
 class TestHealth:
     def test_health(self, client):
@@ -44,68 +60,61 @@ class TestAttestation:
 
 
 class TestInfer:
-    def _uid(self):
-        return f"test_{int(time.time()*1000)}"
-    
-    def test_simple_infer(self, client):
-        r = client.post("/infer", json={"user_id": self._uid(), "prompt": "Hello"})
+    def test_simple_infer(self, client, user_headers):
+        r = client.post("/infer", json={"prompt": "Hello"}, headers=user_headers)
         assert r.status_code == 200
         d = r.json()
         assert "response" in d and "redactions" in d and "memory_count" in d
     
-    def test_infer_with_pii(self, client):
-        r = client.post("/infer", json={"user_id": self._uid(), "prompt": "Email: a@b.com SSN: 123-45-6789"})
+    def test_infer_with_pii(self, client, user_headers):
+        r = client.post("/infer", json={"prompt": "Email: a@b.com SSN: 123-45-6789"}, headers=user_headers)
         assert r.status_code == 200
         d = r.json()
         assert len(d["input_pii_detected"]) >= 2
     
-    def test_policy_violation(self, client):
-        r = client.post("/infer", json={"user_id": "t", "prompt": "my password"})
+    def test_policy_violation(self, client, user_headers):
+        r = client.post("/infer", json={"prompt": "my password"}, headers=user_headers)
         assert r.status_code == 403
     
-    def test_strict_policy(self, client):
-        r = client.post("/infer", json={"user_id": self._uid(), "prompt": "my bank account", "policy_tag": "strict"})
+    def test_strict_policy(self, client, user_headers):
+        r = client.post("/infer", json={"prompt": "my bank account", "policy_tag": "strict"}, headers=user_headers)
         assert r.status_code == 403
     
-    def test_memory_grows(self, client):
-        uid = self._uid()
-        client.post("/infer", json={"user_id": uid, "prompt": "msg1"})
-        r2 = client.post("/infer", json={"user_id": uid, "prompt": "msg2"})
+    def test_memory_grows(self, client, user_headers):
+        client.post("/infer", json={"prompt": "msg1"}, headers=user_headers)
+        r2 = client.post("/infer", json={"prompt": "msg2"}, headers=user_headers)
         assert r2.json()["memory_count"] >= 2
     
-    def test_history(self, client):
-        uid = self._uid()
-        client.post("/infer", json={"user_id": uid, "prompt": "test"})
+    def test_history(self, client, user_headers):
+        uid = user_headers["user_id"]
+        client.post("/infer", json={"prompt": "test"}, headers=user_headers)
         r = client.get(f"/chat/history/{uid}")
         assert r.status_code == 200 and r.json()["memory_count"] >= 1
 
 
 class TestMemory:
-    def _uid(self):
-        return f"mem_{int(time.time()*1000)}"
-    
-    def test_store_memory(self, client):
-        r = client.post("/store_memory", json={"user_id": self._uid(), "content": "doc content", "data_type": "document", "ttl_hours": 12})
+    def test_store_memory(self, client, user_headers):
+        r = client.post("/store_memory", json={"content": "doc content", "data_type": "document", "ttl_hours": 12}, headers=user_headers)
         assert r.status_code == 200 and r.json()["status"] == "stored"
     
-    def test_get_memories(self, client):
-        uid = self._uid()
-        client.post("/store_memory", json={"user_id": uid, "content": "data"})
-        r = client.get(f"/get_memories/{uid}")
+    def test_get_memories(self, client, user_headers):
+        uid = user_headers["user_id"]
+        client.post("/store_memory", json={"content": "data"}, headers=user_headers)
+        r = client.get(f"/get_memories/{uid}", headers=user_headers)
         assert r.status_code == 200 and r.json()["total_memories"] >= 1
     
-    def test_sanitize_user(self, client):
-        uid = self._uid()
+    def test_sanitize_user(self, client, user_headers):
+        uid = user_headers["user_id"]
         for i in range(3):
-            client.post("/store_memory", json={"user_id": uid, "content": f"d{i}"})
-        r = client.delete(f"/sanitize_user/{uid}")
+            client.post("/store_memory", json={"content": f"d{i}"}, headers=user_headers)
+        r = client.delete(f"/sanitize_user/{uid}", headers=user_headers)
         assert r.status_code == 200
         d = r.json()
         assert d["deleted_count"] >= 3
         assert "deletion_proof" in d
         assert len(d["deletion_proof"]["proof_hash"]) == 64
         # Verify data gone
-        r2 = client.get(f"/get_memories/{uid}")
+        r2 = client.get(f"/get_memories/{uid}", headers=user_headers)
         assert r2.json()["total_memories"] == 0
     
     def test_cleanup(self, client):
@@ -114,40 +123,44 @@ class TestMemory:
 
 
 class TestAudit:
-    def test_audit_logs(self, client):
-        r = client.get("/audit_logs?limit=10")
+    def test_audit_logs(self, client, admin_headers):
+        r = client.get("/audit_logs?limit=10", headers=admin_headers)
         assert r.status_code == 200 and "logs" in r.json()
     
-    def test_audit_stats(self, client):
-        r = client.get("/audit/stats")
+    def test_audit_stats(self, client, admin_headers):
+        r = client.get("/audit/stats", headers=admin_headers)
         assert r.status_code == 200
         assert "total_requests" in r.json()
     
-    def test_verify_chain(self, client):
-        r = client.get("/audit/verify_chain")
+    def test_verify_chain(self, client, admin_headers):
+        r = client.get("/audit/verify_chain", headers=admin_headers)
         assert r.status_code == 200
         assert "chain_valid" in r.json()
 
 
 class TestE2E:
-    def test_full_flow(self, client):
+    def test_full_flow(self, client, admin_headers):
         uid = f"e2e_{int(time.time()*1000)}"
+        client.post("/auth/register", json={"user_id": uid, "password": "pass", "role": "user"})
+        r_auth = client.post("/auth/token", data={"username": uid, "password": "pass"})
+        u_headers = {"Authorization": f"Bearer {r_auth.json()['access_token']}"}
+        
         # Infer
-        r1 = client.post("/infer", json={"user_id": uid, "prompt": "Hi I am Bob"})
+        r1 = client.post("/infer", json={"prompt": "Hi I am Bob"}, headers=u_headers)
         assert r1.status_code == 200
         # Store extra memory
-        client.post("/store_memory", json={"user_id": uid, "content": "Bob likes coffee"})
+        client.post("/store_memory", json={"content": "Bob likes coffee"}, headers=u_headers)
         # Check memories
-        r2 = client.get(f"/get_memories/{uid}")
+        r2 = client.get(f"/get_memories/{uid}", headers=u_headers)
         assert r2.json()["total_memories"] >= 2
         # Forget
-        r3 = client.delete(f"/sanitize_user/{uid}")
+        r3 = client.delete(f"/sanitize_user/{uid}", headers=u_headers)
         assert r3.json()["deleted_count"] >= 2
         # Verify gone
-        r4 = client.get(f"/get_memories/{uid}")
+        r4 = client.get(f"/get_memories/{uid}", headers=u_headers)
         assert r4.json()["total_memories"] == 0
-        # Audit logged
-        r5 = client.get(f"/audit_logs?user_id={uid}")
+        # Audit logged (admin)
+        r5 = client.get(f"/audit_logs?user_id={uid}", headers=admin_headers)
         assert r5.json()["count"] >= 2
 
 

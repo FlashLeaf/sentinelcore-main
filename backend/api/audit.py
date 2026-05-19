@@ -4,9 +4,13 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import datetime, timedelta
+import io
+import csv
+from fastapi.responses import StreamingResponse
 
 from backend.database import get_db
-from backend.models import AuditLog
+from backend.models import AuditLog, User
+from backend.auth.security import get_current_admin_user
 
 
 router = APIRouter(tags=["audit"])
@@ -16,6 +20,7 @@ router = APIRouter(tags=["audit"])
 async def get_audit_logs(
     user_id: Optional[str] = None,
     limit: int = Query(default=100, le=1000),
+    current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -56,7 +61,10 @@ async def get_audit_logs(
 
 
 @router.get("/audit/stats")
-async def get_audit_stats(db: Session = Depends(get_db)):
+async def get_audit_stats(
+    current_admin: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
     """Get audit statistics for the last 24 hours."""
     since = datetime.utcnow() - timedelta(hours=24)
     
@@ -92,6 +100,7 @@ async def get_audit_stats(db: Session = Depends(get_db)):
 @router.get("/audit/verify_chain")
 async def verify_audit_chain(
     limit: int = Query(default=100, le=1000),
+    current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -127,3 +136,45 @@ async def verify_audit_chain(
         "checked": len(logs),
         "message": "Audit chain integrity verified"
     }
+
+
+@router.get("/audit/export")
+async def export_audit_logs(
+    current_admin: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Export audit logs as a downloadable CSV report for compliance.
+    """
+    logs = db.query(AuditLog).order_by(AuditLog.id.desc()).all()
+    
+    output = io.StringIO()
+    writer = csv.writer(output)
+    
+    # Write header
+    writer.writerow([
+        "ID", "Timestamp", "User_ID", "Request_Type", "Success", 
+        "Policy_Applied", "Violations", "Hash", "Prev_Hash"
+    ])
+    
+    # Write rows
+    for log in logs:
+        writer.writerow([
+            log.id,
+            log.timestamp.isoformat() if log.timestamp else "",
+            log.user_id,
+            log.request_type,
+            log.success,
+            log.policy_applied,
+            log.policy_violations,
+            log.log_hash,
+            log.prev_hash
+        ])
+    
+    output.seek(0)
+    
+    return StreamingResponse(
+        iter([output.getvalue()]), 
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=sentinelcore_compliance_report.csv"}
+    )

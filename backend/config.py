@@ -30,8 +30,10 @@ class Settings(BaseSettings):
     enable_pii_redaction: bool = True
     policy_rules_path: str = "backend/policy/rules.json"
     
-    # Security
+    # Security & Auth
     secret_key: str = "dev-secret-key-CHANGE-IN-PRODUCTION"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60 * 24  # 1 day
     allowed_origins: str = "http://localhost:3000,http://localhost:8080,http://localhost:8501"
     
     # TEE Configuration

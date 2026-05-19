@@ -72,11 +72,13 @@ class AuditLog(Base):
 
 
 class User(Base):
-    """User management for access control."""
+    """User management for access control and authentication."""
     __tablename__ = "users"
     
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(String(255), unique=True, index=True, nullable=False)
+    hashed_password = Column(String(255), nullable=False)
+    role = Column(String(50), default="user", nullable=False)  # user, admin
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     last_active = Column(DateTime(timezone=True), onupdate=func.now())
     is_active = Column(Boolean, default=True)

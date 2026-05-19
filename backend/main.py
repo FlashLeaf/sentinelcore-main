@@ -9,6 +9,10 @@ from contextlib import asynccontextmanager
 from backend.config import settings
 from backend.database import init_db
 
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from backend.limiter import limiter
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -37,6 +41,10 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# Register slowapi exception handler
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 # CORS middleware
 app.add_middleware(
     CORSMiddleware,
@@ -47,10 +55,12 @@ app.add_middleware(
 )
 
 # Include routers
-from backend.api import infer, memory, audit
+from backend.api import infer, memory, audit, auth, crypto
+app.include_router(auth.router)
 app.include_router(infer.router)
 app.include_router(memory.router)
 app.include_router(audit.router)
+app.include_router(crypto.router)
 
 # Mount dashboard static files (fallback HTML dashboard)
 import os

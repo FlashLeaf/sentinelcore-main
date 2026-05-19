@@ -24,7 +24,23 @@ def main():
         print(f"Failed to connect: {e}")
         return
 
-    user_id = f"demo_user_{int(time.time())}"
+    user_id = f"demo_admin_{int(time.time())}"
+    password = "demo_password"
+    
+    # 1.5 Register and Login
+    print_step("1.5 Authenticating as Admin")
+    requests.post(f"{BASE_URL}/auth/register", json={
+        "user_id": user_id,
+        "password": password,
+        "role": "admin"
+    })
+    token_res = requests.post(f"{BASE_URL}/auth/token", data={
+        "username": user_id,
+        "password": password
+    })
+    token = token_res.json().get("access_token")
+    headers = {"Authorization": f"Bearer {token}"}
+    print("Successfully authenticated and received JWT token.")
     
     # 2. Run Inference with PII
     print_step("2. Running Confidential Inference with PII")
@@ -32,30 +48,29 @@ def main():
     print(f"User Prompt: '{prompt}'")
     
     res = requests.post(f"{BASE_URL}/infer", json={
-        "user_id": user_id,
         "prompt": prompt,
         "policy_tag": "default"
-    })
+    }, headers=headers)
     print_step("Inference Response", res.json())
     
     # 3. Check Memory (should see 1 active memory)
     print_step("3. Retrieving Encrypted Memories (inside TEE)")
-    res = requests.get(f"{BASE_URL}/get_memories/{user_id}")
+    res = requests.get(f"{BASE_URL}/get_memories/{user_id}", headers=headers)
     print_step("Memory Stats", res.json())
     
     # 4. Trigger Forget Me
     print_step("4. Triggering GDPR 'Forget Me' Request")
-    res = requests.delete(f"{BASE_URL}/sanitize_user/{user_id}")
+    res = requests.delete(f"{BASE_URL}/sanitize_user/{user_id}", headers=headers)
     print_step("Deletion Proof", res.json())
     
     # 5. Check Memory Again
     print_step("5. Verifying Memory Deletion")
-    res = requests.get(f"{BASE_URL}/get_memories/{user_id}")
+    res = requests.get(f"{BASE_URL}/get_memories/{user_id}", headers=headers)
     print_step("Memory Stats After Deletion", res.json())
     
     # 6. Verify Audit Chain
     print_step("6. Verifying Audit Log Hash Chain Integrity")
-    res = requests.get(f"{BASE_URL}/audit/verify_chain")
+    res = requests.get(f"{BASE_URL}/audit/verify_chain", headers=headers)
     print_step("Audit Chain Verification", res.json())
     
     print("\n✅ Demonstration Complete!")

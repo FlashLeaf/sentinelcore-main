@@ -53,6 +53,16 @@ class PIIDetector:
         self.use_ner = use_ner
         self.nlp = None
         
+        try:
+            from faker import Faker
+            self.faker = Faker()
+            # Seed the faker randomly for true stateless substitution
+            import random
+            self.faker.seed_instance(random.randint(0, 100000))
+        except ImportError:
+            self.faker = None
+            print("Warning: Faker not installed. Using static placeholders.")
+        
         if use_ner:
             try:
                 import spacy
@@ -82,10 +92,15 @@ class PIIDetector:
         for pii_type, pattern in self.PATTERNS.items():
             if rules.get(pii_type, False):
                 matches = list(re.finditer(pattern, redacted_text))
-                for match in matches:
+                # Process matches in reverse so indices don't shift when replacing
+                for match in reversed(matches):
                     original = match.group(0)
-                    placeholder = self.REDACTION_PLACEHOLDERS.get(pii_type, "[REDACTED]")
-                    redacted_text = redacted_text.replace(original, placeholder)
+                    placeholder = self._get_synthetic_data(pii_type)
+                    
+                    # Replace just this specific match occurrence to handle multiple distinct matches
+                    start, end = match.span()
+                    redacted_text = redacted_text[:start] + placeholder + redacted_text[end:]
+                    
                     redactions.append({
                         "type": pii_type,
                         "original": original,
@@ -95,10 +110,12 @@ class PIIDetector:
         # Apply NER-based redactions for person names
         if self.use_ner and self.nlp and rules.get("person_names", False):
             doc = self.nlp(redacted_text)
-            for ent in doc.ents:
+            # Process in reverse to maintain character indices
+            for ent in reversed(doc.ents):
                 if ent.label_ == "PERSON":
-                    placeholder = self.REDACTION_PLACEHOLDERS["person"]
-                    redacted_text = redacted_text.replace(ent.text, placeholder)
+                    placeholder = self._get_synthetic_data("person")
+                    start, end = ent.start_char, ent.end_char
+                    redacted_text = redacted_text[:start] + placeholder + redacted_text[end:]
                     redactions.append({
                         "type": "person",
                         "original": ent.text,
@@ -109,6 +126,27 @@ class PIIDetector:
             redacted_text=redacted_text,
             redactions=redactions
         )
+
+    def _get_synthetic_data(self, pii_type: str) -> str:
+        """Generate synthetic data using Faker, or fallback to placeholder."""
+        if not self.faker:
+            return self.REDACTION_PLACEHOLDERS.get(pii_type, "[REDACTED]")
+            
+        if pii_type == "ssn":
+            return self.faker.ssn()
+        elif pii_type == "email":
+            return self.faker.email()
+        elif pii_type == "phone":
+            # Just basic format to avoid breaking regexes in tests
+            return f"{self.faker.random_int(100,999)}-{self.faker.random_int(100,999)}-{self.faker.random_int(1000,9999)}"
+        elif pii_type == "credit_card":
+            return self.faker.credit_card_number()
+        elif pii_type == "ip_address":
+            return self.faker.ipv4()
+        elif pii_type == "person":
+            return self.faker.name()
+            
+        return self.REDACTION_PLACEHOLDERS.get(pii_type, "[REDACTED]")
     
     def scan_input(self, text: str) -> List[Dict[str, str]]:
         """

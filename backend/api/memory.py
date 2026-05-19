@@ -12,16 +12,16 @@ from typing import Optional
 import json
 
 from backend.database import get_db
-from backend.models import AuditLog, Memory
+from backend.models import AuditLog, Memory, User
 from backend.memory.store import memory_store
 from backend.tee.enclave import enclave_context
+from backend.auth.security import get_current_user
 
 
 router = APIRouter(tags=["memory"])
 
 
 class StoreMemoryRequest(BaseModel):
-    user_id: str
     content: str
     data_type: str = "document"  # conversation, document, context
     ttl_hours: int = 24
@@ -45,7 +45,11 @@ class SanitizeResponse(BaseModel):
 
 
 @router.post("/store_memory", response_model=StoreMemoryResponse)
-async def store_memory(request: StoreMemoryRequest, db: Session = Depends(get_db)):
+async def store_memory(
+    request: StoreMemoryRequest, 
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     """
     Store encrypted memory entry with TTL and policy binding.
     
@@ -54,7 +58,7 @@ async def store_memory(request: StoreMemoryRequest, db: Session = Depends(get_db
     """
     memory = memory_store.store_memory(
         db=db,
-        user_id=request.user_id,
+        user_id=current_user.user_id,
         content=request.content,
         ttl_hours=request.ttl_hours,
         policy_tag=request.policy_tag,
@@ -63,7 +67,7 @@ async def store_memory(request: StoreMemoryRequest, db: Session = Depends(get_db
     
     # Audit log
     _log_audit(db, 
-        user_id=request.user_id,
+        user_id=current_user.user_id,
         request_type="store_memory",
         policy_applied=request.policy_tag,
         success=True,
@@ -78,7 +82,7 @@ async def store_memory(request: StoreMemoryRequest, db: Session = Depends(get_db
     return StoreMemoryResponse(
         status="stored",
         memory_id=memory.id,
-        user_id=request.user_id,
+        user_id=current_user.user_id,
         data_type=request.data_type,
         ttl_hours=request.ttl_hours,
         policy_tag=request.policy_tag
@@ -89,6 +93,7 @@ async def store_memory(request: StoreMemoryRequest, db: Session = Depends(get_db
 async def get_memories(
     user_id: str,
     include_expired: bool = False,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -97,6 +102,9 @@ async def get_memories(
     Decryption happens inside the TEE boundary.
     Expired memories are excluded by default (TTL enforcement).
     """
+    if current_user.role != "admin" and current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to access these memories")
+        
     memories = memory_store.get_memories(db, user_id, include_expired=include_expired)
     
     active_count = sum(1 for m in memories if not m["is_expired"])
@@ -112,7 +120,11 @@ async def get_memories(
 
 
 @router.delete("/sanitize_user/{user_id}", response_model=SanitizeResponse)
-async def sanitize_user(user_id: str, db: Session = Depends(get_db)):
+async def sanitize_user(
+    user_id: str, 
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     """
     Implement "Forget Me" — delete all user data with cryptographic proof.
     
@@ -121,6 +133,9 @@ async def sanitize_user(user_id: str, db: Session = Depends(get_db)):
     verified. The proof includes the attestation token to prove the
     deletion happened inside the secure enclave.
     """
+    if current_user.role != "admin" and current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to delete these memories")
+        
     # Get memory IDs before deletion (for proof)
     memories = db.query(Memory).filter(Memory.user_id == user_id).all()
     memory_ids = [m.id for m in memories]
