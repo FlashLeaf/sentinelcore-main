@@ -1,8 +1,10 @@
 """Key rotation endpoints."""
 import os
 import json
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
+
+from backend.limiter import limiter
 
 from backend.database import get_db
 from backend.models import User, Memory
@@ -13,7 +15,9 @@ from backend.config import settings
 router = APIRouter(prefix="/crypto", tags=["crypto"])
 
 @router.post("/rotate_key")
+@limiter.limit("2/minute")
 async def rotate_key(
+    request: Request,
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):

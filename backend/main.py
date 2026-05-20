@@ -54,13 +54,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Security headers middleware
+from backend.middleware.security import SecurityHeadersMiddleware
+app.add_middleware(SecurityHeadersMiddleware)
+
 # Include routers
+from fastapi import APIRouter
 from backend.api import infer, memory, audit, auth, crypto
-app.include_router(auth.router)
-app.include_router(infer.router)
-app.include_router(memory.router)
-app.include_router(audit.router)
-app.include_router(crypto.router)
+
+api_v1 = APIRouter(prefix="/api/v1")
+api_v1.include_router(auth.router)
+api_v1.include_router(infer.router)
+api_v1.include_router(memory.router)
+api_v1.include_router(audit.router)
+api_v1.include_router(crypto.router)
+
+app.include_router(api_v1)
 
 # Mount dashboard static files (fallback HTML dashboard)
 import os

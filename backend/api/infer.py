@@ -141,7 +141,8 @@ async def infer(
 
 
 @router.get("/chat/history/{user_id}")
-async def get_history(user_id: str, db: Session = Depends(get_db)):
+@limiter.limit("30/minute")
+async def get_history(request: Request, user_id: str, db: Session = Depends(get_db)):
     """Get chat history for a user (backward compat)."""
     memories = memory_store.get_memories(db, user_id)
     return {

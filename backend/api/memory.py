@@ -5,7 +5,7 @@ PRD endpoints:
 - GET /get_memories/{user_id}: Retrieve decrypted memories
 - DELETE /sanitize_user/{user_id}: "Forget Me" with cryptographic proof
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Optional
@@ -16,7 +16,7 @@ from backend.models import AuditLog, Memory, User
 from backend.memory.store import memory_store
 from backend.tee.enclave import enclave_context
 from backend.auth.security import get_current_user
-
+from backend.limiter import limiter
 
 router = APIRouter(tags=["memory"])
 
@@ -45,7 +45,9 @@ class SanitizeResponse(BaseModel):
 
 
 @router.post("/store_memory", response_model=StoreMemoryResponse)
+@limiter.limit("30/minute")
 async def store_memory(
+    request_obj: Request,
     request: StoreMemoryRequest, 
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -90,7 +92,9 @@ async def store_memory(
 
 
 @router.get("/get_memories/{user_id}")
+@limiter.limit("30/minute")
 async def get_memories(
+    request: Request,
     user_id: str,
     include_expired: bool = False,
     current_user: User = Depends(get_current_user),
@@ -120,7 +124,9 @@ async def get_memories(
 
 
 @router.delete("/sanitize_user/{user_id}", response_model=SanitizeResponse)
+@limiter.limit("10/minute")
 async def sanitize_user(
+    request: Request,
     user_id: str, 
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -168,7 +174,8 @@ async def sanitize_user(
 
 
 @router.post("/memory/cleanup")
-async def cleanup_expired(db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+async def cleanup_expired(request: Request, db: Session = Depends(get_db)):
     """
     Cleanup expired memories (TTL enforcement).
     This would typically run as a background task.

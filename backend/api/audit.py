@@ -1,6 +1,6 @@
 """Audit log API endpoints."""
 import json
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import datetime, timedelta
@@ -11,13 +11,15 @@ from fastapi.responses import StreamingResponse
 from backend.database import get_db
 from backend.models import AuditLog, User
 from backend.auth.security import get_current_admin_user
-
+from backend.limiter import limiter
 
 router = APIRouter(tags=["audit"])
 
 
 @router.get("/audit_logs")
+@limiter.limit("30/minute")
 async def get_audit_logs(
+    request: Request,
     user_id: Optional[str] = None,
     limit: int = Query(default=100, le=1000),
     current_admin: User = Depends(get_current_admin_user),
@@ -61,7 +63,9 @@ async def get_audit_logs(
 
 
 @router.get("/audit/stats")
+@limiter.limit("30/minute")
 async def get_audit_stats(
+    request: Request,
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
@@ -98,7 +102,9 @@ async def get_audit_stats(
 
 
 @router.get("/audit/verify_chain")
+@limiter.limit("10/minute")
 async def verify_audit_chain(
+    request: Request,
     limit: int = Query(default=100, le=1000),
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
@@ -139,7 +145,9 @@ async def verify_audit_chain(
 
 
 @router.get("/audit/export")
+@limiter.limit("10/minute")
 async def export_audit_logs(
+    request: Request,
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
