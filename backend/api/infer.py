@@ -16,7 +16,8 @@ from typing import List, Optional
 import json
 
 from backend.database import get_db
-from backend.models import AuditLog, User
+from backend.audit_chain import append_audit_log
+from backend.models import User
 from backend.memory.store import memory_store
 from backend.policy.engine import policy_engine
 from backend.filter.pii_detector import pii_detector
@@ -63,11 +64,11 @@ async def infer(
     )
     if not is_allowed:
         # Log policy violation
-        _log_audit(
+        append_audit_log(
             db,
             user_id=current_user.user_id,
             request_type="infer",
-            prompt=payload.prompt,
+            prompt=pii_detector.redact_for_storage(payload.prompt),
             policy_applied=payload.policy_tag,
             policy_violations=json.dumps({"reason": violation_reason}),
             success=False,
@@ -113,12 +114,12 @@ async def infer(
     )
     
     # Step 7: Log audit
-    _log_audit(
+    append_audit_log(
         db,
         user_id=current_user.user_id,
         request_type="infer",
-        prompt=payload.prompt,
-        response=redaction_result.redacted_text,
+        prompt=pii_detector.redact_for_storage(payload.prompt),
+        response=pii_detector.redact_for_storage(redaction_result.redacted_text),
         policy_applied=payload.policy_tag,
         redactions_made=json.dumps(redaction_result.redactions),
         success=True,
@@ -141,47 +142,17 @@ async def infer(
 
 
 @router.get("/chat/history/{user_id}")
-async def get_history(user_id: str, db: Session = Depends(get_db)):
-    """Get chat history for a user (backward compat)."""
+async def get_history(
+    user_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Get chat history for a user (backward compat). Owner or admin only."""
+    if current_user.role != "admin" and current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to access this history")
     memories = memory_store.get_memories(db, user_id)
     return {
         "user_id": user_id,
         "memory_count": len(memories),
         "memories": memories
     }
-
-
-def _log_audit(db: Session, **kwargs):
-    """Create an audit log entry with hash chaining."""
-    # Get previous hash for chain
-    last_log = db.query(AuditLog).order_by(AuditLog.id.desc()).first()
-    prev_hash = last_log.log_hash if last_log and last_log.log_hash else "genesis"
-    
-    timestamp = kwargs.get("timestamp", None)
-    if timestamp is None:
-        from datetime import datetime
-        timestamp = datetime.utcnow().isoformat() + "Z"
-    
-    log_hash = AuditLog.compute_hash(
-        user_id=kwargs.get("user_id", ""),
-        request_type=kwargs.get("request_type", ""),
-        timestamp=str(timestamp),
-        details=kwargs.get("details", ""),
-        prev_hash=prev_hash
-    )
-    
-    audit_log = AuditLog(
-        user_id=kwargs.get("user_id", ""),
-        request_type=kwargs.get("request_type", ""),
-        prompt=kwargs.get("prompt"),
-        response=kwargs.get("response"),
-        policy_applied=kwargs.get("policy_applied", "default"),
-        redactions_made=kwargs.get("redactions_made"),
-        policy_violations=kwargs.get("policy_violations"),
-        details=kwargs.get("details"),
-        success=kwargs.get("success", True),
-        log_hash=log_hash,
-        prev_hash=prev_hash
-    )
-    db.add(audit_log)
-    db.commit()

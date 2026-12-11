@@ -71,13 +71,23 @@ class PIIDetector:
                 print("Warning: spaCy/NER not available. Falling back to regex-only PII detection.")
                 self.use_ner = False
     
-    def redact_pii(self, text: str, rules: Optional[Dict[str, bool]] = None) -> RedactionResult:
+    def redact_pii(
+        self,
+        text: str,
+        rules: Optional[Dict[str, bool]] = None,
+        synthetic: bool = True
+    ) -> RedactionResult:
         """
         Redact PII from text based on rules.
+        
+        Redaction records name the type and the replacement, never the
+        original value: returning or storing it would undo the redaction.
         
         Args:
             text: Text to redact
             rules: Dictionary of PII types to redact (optional, uses DEFAULT_RULES if not provided)
+            synthetic: Replace with realistic fake values (True) or fixed
+                placeholders such as [EMAIL] (False)
             
         Returns:
             RedactionResult with redacted text and details
@@ -94,8 +104,7 @@ class PIIDetector:
                 matches = list(re.finditer(pattern, redacted_text))
                 # Process matches in reverse so indices don't shift when replacing
                 for match in reversed(matches):
-                    original = match.group(0)
-                    placeholder = self._get_synthetic_data(pii_type)
+                    placeholder = self._replacement(pii_type, synthetic)
                     
                     # Replace just this specific match occurrence to handle multiple distinct matches
                     start, end = match.span()
@@ -103,7 +112,6 @@ class PIIDetector:
                     
                     redactions.append({
                         "type": pii_type,
-                        "original": original,
                         "redacted": placeholder
                     })
         
@@ -113,12 +121,11 @@ class PIIDetector:
             # Process in reverse to maintain character indices
             for ent in reversed(doc.ents):
                 if ent.label_ == "PERSON":
-                    placeholder = self._get_synthetic_data("person")
+                    placeholder = self._replacement("person", synthetic)
                     start, end = ent.start_char, ent.end_char
                     redacted_text = redacted_text[:start] + placeholder + redacted_text[end:]
                     redactions.append({
                         "type": "person",
-                        "original": ent.text,
                         "redacted": placeholder
                     })
         
@@ -126,6 +133,18 @@ class PIIDetector:
             redacted_text=redacted_text,
             redactions=redactions
         )
+
+    def redact_for_storage(self, text: Optional[str]) -> Optional[str]:
+        """Redact every PII type with fixed placeholders, for logs and
+        anything else persisted outside the encrypted memory store."""
+        if not text:
+            return text
+        return self.redact_pii(text, self.DEFAULT_RULES, synthetic=False).redacted_text
+
+    def _replacement(self, pii_type: str, synthetic: bool) -> str:
+        if synthetic:
+            return self._get_synthetic_data(pii_type)
+        return self.REDACTION_PLACEHOLDERS.get(pii_type, "[REDACTED]")
 
     def _get_synthetic_data(self, pii_type: str) -> str:
         """Generate synthetic data using Faker, or fallback to placeholder."""
@@ -157,9 +176,13 @@ class PIIDetector:
             text: Input text to scan
             
         Returns:
-            List of detected PII items with type and value
+            Detected PII items with type and position. The values are left
+            out because this result is returned to clients and logged.
         """
-        return self.detect_pii(text)
+        return [
+            {"type": item["type"], "start": item["start"], "end": item["end"]}
+            for item in self.detect_pii(text)
+        ]
     
     def detect_pii(self, text: str) -> List[Dict[str, str]]:
         """

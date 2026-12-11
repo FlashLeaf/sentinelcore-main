@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24  # 1 day
     allowed_origins: str = "http://localhost:3000,http://localhost:8080,http://localhost:8501"
     
+    # File the encryption key is persisted to on rotation
+    env_file_path: str = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"
+    )
+    
     # TEE Configuration
     tee_mode: str = "simulated"  # "simulated" or "azure"
     

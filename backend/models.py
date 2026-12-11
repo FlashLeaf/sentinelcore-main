@@ -1,6 +1,4 @@
 """Database models for SentinelCore."""
-import hashlib
-import json
 from sqlalchemy import Column, Integer, String, LargeBinary, DateTime, Boolean, Text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.sql import func
@@ -56,19 +54,6 @@ class AuditLog(Base):
     success = Column(Boolean, default=True)
     log_hash = Column(String(64), nullable=True)  # SHA-256 hash of this entry
     prev_hash = Column(String(64), nullable=True)  # Hash of previous entry (chain)
-    
-    @staticmethod
-    def compute_hash(user_id: str, request_type: str, timestamp: str, 
-                     details: str = "", prev_hash: str = "") -> str:
-        """Compute SHA-256 hash for this log entry (tamper evidence)."""
-        payload = json.dumps({
-            "user_id": user_id,
-            "request_type": request_type,
-            "timestamp": timestamp,
-            "details": details,
-            "prev_hash": prev_hash
-        }, sort_keys=True)
-        return hashlib.sha256(payload.encode()).hexdigest()
 
 
 class User(Base):

@@ -12,10 +12,11 @@ from typing import Optional
 import json
 
 from backend.database import get_db
-from backend.models import AuditLog, Memory, User
+from backend.audit_chain import append_audit_log
+from backend.models import Memory, User
 from backend.memory.store import memory_store
 from backend.tee.enclave import enclave_context
-from backend.auth.security import get_current_user
+from backend.auth.security import get_current_user, get_current_admin_user
 
 
 router = APIRouter(tags=["memory"])
@@ -66,7 +67,7 @@ async def store_memory(
     )
     
     # Audit log
-    _log_audit(db, 
+    append_audit_log(db, 
         user_id=current_user.user_id,
         request_type="store_memory",
         policy_applied=request.policy_tag,
@@ -147,7 +148,7 @@ async def sanitize_user(
     proof = enclave_context.create_deletion_proof(user_id, memory_ids)
     
     # Audit log (with hash chain)
-    _log_audit(db,
+    append_audit_log(db,
         user_id=user_id,
         request_type="forget_me",
         policy_applied="user_rights",
@@ -168,9 +169,12 @@ async def sanitize_user(
 
 
 @router.post("/memory/cleanup")
-async def cleanup_expired(db: Session = Depends(get_db)):
+async def cleanup_expired(
+    current_admin: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
     """
-    Cleanup expired memories (TTL enforcement).
+    Cleanup expired memories (TTL enforcement). Admin only.
     This would typically run as a background task.
     """
     deleted_count = memory_store.cleanup_expired(db)
@@ -178,36 +182,3 @@ async def cleanup_expired(db: Session = Depends(get_db)):
         "status": "completed",
         "deleted_count": deleted_count
     }
-
-
-def _log_audit(db: Session, **kwargs):
-    """Create an audit log entry with hash chaining."""
-    last_log = db.query(AuditLog).order_by(AuditLog.id.desc()).first()
-    prev_hash = last_log.log_hash if last_log and last_log.log_hash else "genesis"
-    
-    from datetime import datetime
-    timestamp = datetime.utcnow().isoformat() + "Z"
-    
-    log_hash = AuditLog.compute_hash(
-        user_id=kwargs.get("user_id", ""),
-        request_type=kwargs.get("request_type", ""),
-        timestamp=timestamp,
-        details=kwargs.get("details", ""),
-        prev_hash=prev_hash
-    )
-    
-    audit_log = AuditLog(
-        user_id=kwargs.get("user_id", ""),
-        request_type=kwargs.get("request_type", ""),
-        prompt=kwargs.get("prompt"),
-        response=kwargs.get("response"),
-        policy_applied=kwargs.get("policy_applied", "default"),
-        redactions_made=kwargs.get("redactions_made"),
-        policy_violations=kwargs.get("policy_violations"),
-        details=kwargs.get("details"),
-        success=kwargs.get("success", True),
-        log_hash=log_hash,
-        prev_hash=prev_hash
-    )
-    db.add(audit_log)
-    db.commit()

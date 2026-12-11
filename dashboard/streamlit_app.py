@@ -149,11 +149,11 @@ if "token" not in st.session_state:
         with st.form("register_form"):
             r_username = st.text_input("User ID")
             r_password = st.text_input("Password", type="password")
-            r_role = st.selectbox("Role", ["user", "admin"])
+            st.caption("New accounts are regular users. Admins are created on the server with create_admin.py.")
             reg_submit = st.form_submit_button("Register")
             
             if reg_submit:
-                res = api_post("/auth/register", {"user_id": r_username, "password": r_password, "role": r_role})
+                res = api_post("/auth/register", {"user_id": r_username, "password": r_password})
                 if "error" in res:
                     st.error(f"Registration failed: {res['error']}")
                 else:
