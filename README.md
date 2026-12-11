@@ -67,6 +67,13 @@ streamlit run dashboard/streamlit_app.py
 
 Dashboard will be available at: `http://localhost:8501`
 
+### Creating an Admin
+
+Sign-up through the API or dashboard always creates a regular user. Create admins on the server:
+```bash
+python create_admin.py <user_id>
+```
+
 ### Running the Demo
 
 To test the full lifecycle (attestation, inference, memory, and forget-me):
@@ -86,7 +93,7 @@ python demo.py
 
 ## 🧪 Testing
 
-SentinelCore includes a comprehensive test suite (53 tests covering Core, API, PII, Policy, TEE, and Crypto).
+SentinelCore includes a test suite (75 tests covering Core, API, PII, Policy, TEE, Crypto, and security regressions).
 
 ```bash
 # Run all tests

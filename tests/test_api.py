@@ -19,8 +19,13 @@ def client():
 
 @pytest.fixture(scope="module")
 def admin_headers(client):
+    # The API never grants admin; provision one the way an operator would.
+    from backend.auth.bootstrap import create_admin
+    from backend.database import SessionLocal
     uid = f"admin_{int(time.time()*1000)}"
-    client.post("/auth/register", json={"user_id": uid, "password": "password123", "role": "admin"})
+    db = SessionLocal()
+    create_admin(db, uid, "password123")
+    db.close()
     r = client.post("/auth/token", data={"username": uid, "password": "password123"})
     token = r.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
@@ -28,7 +33,7 @@ def admin_headers(client):
 @pytest.fixture(scope="module")
 def user_headers(client):
     uid = f"user_{int(time.time()*1000)}"
-    client.post("/auth/register", json={"user_id": uid, "password": "password123", "role": "user"})
+    client.post("/auth/register", json={"user_id": uid, "password": "password123"})
     r = client.post("/auth/token", data={"username": uid, "password": "password123"})
     token = r.json()["access_token"]
     return {"Authorization": f"Bearer {token}", "user_id": uid}
@@ -88,7 +93,7 @@ class TestInfer:
     def test_history(self, client, user_headers):
         uid = user_headers["user_id"]
         client.post("/infer", json={"prompt": "test"}, headers=user_headers)
-        r = client.get(f"/chat/history/{uid}")
+        r = client.get(f"/chat/history/{uid}", headers=user_headers)
         assert r.status_code == 200 and r.json()["memory_count"] >= 1
 
 
@@ -117,8 +122,8 @@ class TestMemory:
         r2 = client.get(f"/get_memories/{uid}", headers=user_headers)
         assert r2.json()["total_memories"] == 0
     
-    def test_cleanup(self, client):
-        r = client.post("/memory/cleanup")
+    def test_cleanup(self, client, admin_headers):
+        r = client.post("/memory/cleanup", headers=admin_headers)
         assert r.status_code == 200
 
 
@@ -141,7 +146,7 @@ class TestAudit:
 class TestE2E:
     def test_full_flow(self, client, admin_headers):
         uid = f"e2e_{int(time.time()*1000)}"
-        client.post("/auth/register", json={"user_id": uid, "password": "pass", "role": "user"})
+        client.post("/auth/register", json={"user_id": uid, "password": "pass"})
         r_auth = client.post("/auth/token", data={"username": uid, "password": "pass"})
         u_headers = {"Authorization": f"Bearer {r_auth.json()['access_token']}"}
         

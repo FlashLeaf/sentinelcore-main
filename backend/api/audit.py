@@ -9,6 +9,7 @@ import csv
 from fastapi.responses import StreamingResponse
 
 from backend.database import get_db
+from backend.audit_chain import verify_chain
 from backend.models import AuditLog, User
 from backend.auth.security import get_current_admin_user
 
@@ -104,38 +105,10 @@ async def verify_audit_chain(
     db: Session = Depends(get_db)
 ):
     """
-    Verify the integrity of the audit log hash chain.
-    Returns whether the chain is intact (no tampering detected).
+    Verify the audit log hash chain: recompute every entry's hash from its
+    stored fields and check each link to the previous entry.
     """
-    logs = db.query(AuditLog).order_by(AuditLog.id.asc()).limit(limit).all()
-    
-    if not logs:
-        return {"chain_valid": True, "checked": 0, "message": "No logs to verify"}
-    
-    broken_at = None
-    for i, log in enumerate(logs):
-        if i == 0:
-            # First log should have prev_hash = "genesis" or None
-            continue
-        
-        expected_prev_hash = logs[i - 1].log_hash
-        if log.prev_hash and expected_prev_hash and log.prev_hash != expected_prev_hash:
-            broken_at = log.id
-            break
-    
-    if broken_at:
-        return {
-            "chain_valid": False,
-            "checked": len(logs),
-            "broken_at_log_id": broken_at,
-            "message": f"Chain broken at log ID {broken_at} — possible tampering"
-        }
-    
-    return {
-        "chain_valid": True,
-        "checked": len(logs),
-        "message": "Audit chain integrity verified"
-    }
+    return verify_chain(db, limit=limit)
 
 
 @router.get("/audit/export")

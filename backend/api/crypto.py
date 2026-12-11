@@ -1,6 +1,5 @@
 """Key rotation endpoints."""
 import os
-import json
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -19,76 +18,73 @@ async def rotate_key(
 ):
     """
     Rotate the master AES-256-GCM encryption key.
-    
-    1. Generate a new key.
-    2. Load all encrypted memory items inside the TEE boundary.
-    3. Decrypt with the old key.
-    4. Re-encrypt with the new key.
-    5. Update .env with the new key so it persists across reboots.
+
+    1. Decrypt every memory with the old key. If any record fails, stop:
+       nothing has changed yet.
+    2. Re-encrypt every memory with a new key and commit.
+    3. Persist the new key to the .env file (atomic replace), then switch
+       the running process over to it.
+
+    The new key is never returned to the caller.
     """
+    env_path = settings.env_file_path
+    if not os.path.exists(env_path):
+        raise HTTPException(
+            status_code=409,
+            detail="Key rotation needs a .env file to persist the new key; none found."
+        )
+
+    if os.environ.get("DATABASE_ENCRYPTION_KEY"):
+        raise HTTPException(
+            status_code=409,
+            detail="DATABASE_ENCRYPTION_KEY is set in the process environment, which outranks "
+                   ".env on restart; the rotated key would be lost. Move the key into .env first."
+        )
+
+    old_crypto = MemoryCrypto(settings.database_encryption_key)
+    memories = db.query(Memory).all()
+
+    plaintexts = {}
+    for mem in memories:
+        try:
+            plaintexts[mem.id] = old_crypto.decrypt(mem.content_encrypted)
+        except Exception:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Key rotation aborted: memory {mem.id} cannot be decrypted. Nothing was changed."
+            )
+
+    new_key = MemoryCrypto.generate_key()
+    new_crypto = MemoryCrypto(new_key)
     try:
-        # Generate new key
-        new_key = MemoryCrypto.generate_key()
-        
-        # Instantiate old and new crypto contexts
-        old_crypto = MemoryCrypto(settings.database_encryption_key)
-        new_crypto = MemoryCrypto(new_key)
-        
-        # Fetch all memories
-        memories = db.query(Memory).all()
-        rotated_count = 0
-        
-        # Perform re-encryption inside the TEE boundary conceptually
         for mem in memories:
-            try:
-                # Decrypt old
-                decrypted_content = old_crypto.decrypt(mem.encrypted_content)
-                
-                # Re-encrypt new
-                new_encrypted, new_nonce = new_crypto.encrypt(decrypted_content)
-                
-                # Update record
-                mem.encrypted_content = new_encrypted
-                mem.nonce = new_nonce
-                rotated_count += 1
-            except Exception as e:
-                # Log error but don't fail the whole batch if one is corrupted
-                print(f"Failed to rotate key for memory {mem.id}: {e}")
-                
-        # Commit all re-encrypted records
+            mem.content_encrypted, _ = new_crypto.encrypt(plaintexts[mem.id])
         db.commit()
-        
-        # Update .env file safely
-        env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env")
-        if os.path.exists(env_path):
-            with open(env_path, "r") as f:
-                lines = f.readlines()
-            
-            with open(env_path, "w") as f:
-                key_updated = False
-                for line in lines:
-                    if line.startswith("DATABASE_ENCRYPTION_KEY="):
-                        f.write(f"DATABASE_ENCRYPTION_KEY={new_key}\n")
-                        key_updated = True
-                    else:
-                        f.write(line)
-                if not key_updated:
-                    f.write(f"\nDATABASE_ENCRYPTION_KEY={new_key}\n")
-        
-        # Update the active settings
-        settings.database_encryption_key = new_key
-        
-        # Update global memory_store crypto instance
-        from backend.memory.store import memory_store
-        memory_store.crypto = new_crypto
-        
-        return {
-            "status": "success",
-            "message": "Key rotated successfully",
-            "memories_reencrypted": rotated_count,
-            "new_key": new_key
-        }
-        
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Key rotation failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Key rotation failed, nothing was changed: {e}")
+
+    _write_key_to_env(env_path, new_key)
+
+    settings.database_encryption_key = new_key
+    from backend.memory.store import memory_store
+    memory_store.crypto = new_crypto
+
+    return {
+        "status": "success",
+        "message": "Key rotated successfully",
+        "memories_reencrypted": len(memories)
+    }
+
+
+def _write_key_to_env(env_path: str, new_key: str) -> None:
+    """Replace DATABASE_ENCRYPTION_KEY in the .env file atomically."""
+    with open(env_path, "r") as f:
+        lines = [l for l in f.readlines() if not l.startswith("DATABASE_ENCRYPTION_KEY=")]
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    lines.append(f"DATABASE_ENCRYPTION_KEY={new_key}\n")
+    tmp_path = env_path + ".tmp"
+    with open(tmp_path, "w") as f:
+        f.writelines(lines)
+    os.replace(tmp_path, env_path)

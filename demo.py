@@ -1,8 +1,10 @@
-import requests
 import json
+import os
 import time
 
-BASE_URL = "http://localhost:8000"
+import requests
+
+BASE_URL = os.getenv("SENTINEL_URL", "http://localhost:8000")
 
 def print_step(title, data=None):
     print(f"\n{'='*50}")
@@ -11,6 +13,16 @@ def print_step(title, data=None):
     if data:
         print(json.dumps(data, indent=2))
         
+def login(user_id, password):
+    token_res = requests.post(f"{BASE_URL}/auth/token", data={
+        "username": user_id,
+        "password": password
+    })
+    token = token_res.json().get("access_token")
+    print(f"Authenticated as {user_id} and received a JWT token.")
+    return {"Authorization": f"Bearer {token}"}
+
+
 def main():
     print("Starting SentinelCore Demonstration...")
     time.sleep(1)
@@ -24,23 +36,16 @@ def main():
         print(f"Failed to connect: {e}")
         return
 
-    user_id = f"demo_admin_{int(time.time())}"
+    user_id = f"demo_user_{int(time.time())}"
     password = "demo_password"
     
     # 1.5 Register and Login
-    print_step("1.5 Authenticating as Admin")
+    print_step("1.5 Registering and Authenticating as a User")
     requests.post(f"{BASE_URL}/auth/register", json={
         "user_id": user_id,
-        "password": password,
-        "role": "admin"
-    })
-    token_res = requests.post(f"{BASE_URL}/auth/token", data={
-        "username": user_id,
         "password": password
     })
-    token = token_res.json().get("access_token")
-    headers = {"Authorization": f"Bearer {token}"}
-    print("Successfully authenticated and received JWT token.")
+    headers = login(user_id, password)
     
     # 2. Run Inference with PII
     print_step("2. Running Confidential Inference with PII")
@@ -68,10 +73,16 @@ def main():
     res = requests.get(f"{BASE_URL}/get_memories/{user_id}", headers=headers)
     print_step("Memory Stats After Deletion", res.json())
     
-    # 6. Verify Audit Chain
+    # 6. Verify Audit Chain (admin only)
     print_step("6. Verifying Audit Log Hash Chain Integrity")
-    res = requests.get(f"{BASE_URL}/audit/verify_chain", headers=headers)
-    print_step("Audit Chain Verification", res.json())
+    admin_id = os.getenv("DEMO_ADMIN_USER")
+    admin_password = os.getenv("DEMO_ADMIN_PASSWORD")
+    if not (admin_id and admin_password):
+        print("Skipped: needs an admin. Create one with `python create_admin.py <user_id>`,")
+        print("then set DEMO_ADMIN_USER and DEMO_ADMIN_PASSWORD and run the demo again.")
+    else:
+        res = requests.get(f"{BASE_URL}/audit/verify_chain", headers=login(admin_id, admin_password))
+        print_step("Audit Chain Verification", res.json())
     
     print("\n✅ Demonstration Complete!")
 

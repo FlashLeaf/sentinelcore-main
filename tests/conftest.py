@@ -6,8 +6,11 @@ import os
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Set test environment variables BEFORE importing anything from backend
-os.environ.setdefault("DATABASE_URL", "sqlite:///./test_sentinelcore.db")
+# Set test environment variables BEFORE importing anything from backend.
+# Each run gets a fresh database: rows left by an earlier run were encrypted
+# with that run's key and cannot be decrypted by this one.
+import tempfile
+os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(tempfile.mkdtemp(), "test_sentinelcore.db")
 os.environ.setdefault("TEE_MODE", "simulated")
 
 
@@ -55,3 +58,11 @@ def db_session():
         yield db
     finally:
         db.close()
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    """Each test starts with a fresh rate-limit budget (all tests share one client IP)."""
+    from backend.limiter import limiter
+    limiter.reset()
+    yield

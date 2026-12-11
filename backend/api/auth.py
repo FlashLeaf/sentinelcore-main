@@ -19,9 +19,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 class UserCreate(BaseModel):
+    """Self-service sign-up. Roles are never taken from the client:
+    admins are created server-side with create_admin.py."""
     user_id: str
     password: str
-    role: str = "user"
 
 
 class UserResponse(BaseModel):
@@ -49,7 +50,7 @@ def register_user(user_in: UserCreate, db: Session = Depends(get_db)):
     user = User(
         user_id=user_in.user_id,
         hashed_password=get_password_hash(user_in.password),
-        role=user_in.role
+        role="user"
     )
     db.add(user)
     db.commit()

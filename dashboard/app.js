@@ -225,7 +225,7 @@ async function showRequestDetail(logId) {
                     <div class="redaction-item">
                         <span class="redaction-type">${r.type}</span>
                         <span class="redaction-arrow">→</span>
-                        <span>${escapeHtml(r.original)} → ${r.redacted}</span>
+                        <span>${escapeHtml(r.type)} → ${escapeHtml(r.redacted)}</span>
                     </div>
                 `).join('')}
             </div>
