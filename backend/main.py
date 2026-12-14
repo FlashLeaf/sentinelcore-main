@@ -21,6 +21,17 @@ async def lifespan(app: FastAPI):
     print("🚀 Starting SentinelCore...")
     init_db()
     print("✅ Database initialized")
+
+    # Refuse to run with a key that cannot read this database.
+    from backend.database import SessionLocal
+    from backend.memory.key_check import verify_key_matches_database
+    from backend.memory.store import memory_store
+    db = SessionLocal()
+    try:
+        verify_key_matches_database(db, memory_store.crypto)
+    finally:
+        db.close()
+    print("🔑 Encryption key verified against the database")
     
     # TEE attestation check
     from backend.tee.enclave import enclave_context
