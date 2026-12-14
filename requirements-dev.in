@@ -1,0 +1,8 @@
+# Tests and quality tools, on top of the server's locked versions.
+#   uv pip compile requirements-dev.in --universal --python-version 3.11 -o requirements-dev.txt
+-c requirements.txt
+-r requirements.in
+pytest
+ruff
+pip-audit
+requests               # demo.py

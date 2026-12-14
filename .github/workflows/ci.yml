@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Lint (errors only)
+        run: ruff check .
+      - name: Tests
+        run: python -m pytest -q
+      - name: Check dependencies for known vulnerabilities
+        run: pip-audit -r requirements.txt --progress-spinner off
+
+  lock-up-to-date:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Lock files match their .in files
+        run: |
+          for f in requirements requirements-dev requirements-dashboard; do
+            uv pip compile -q "$f.in" --universal --python-version 3.11 -o "$f.txt"
+          done
+          git diff --exit-code -- 'requirements*.txt'

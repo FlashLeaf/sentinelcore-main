@@ -37,10 +37,19 @@ SentinelCore is a framework designed to solve the privacy-utility paradox in Gen
    cd sentinelcore
    ```
 
-2. **Install dependencies:**
+2. **Install dependencies** (Python 3.11 to 3.13):
    ```bash
-   pip install -r requirements.txt
+   pip install -r requirements.txt              # server
+   pip install -r requirements-dashboard.txt    # optional: Streamlit dashboard
+   pip install -r requirements-dev.txt          # optional: tests and linters
    ```
+   Person-name detection needs spaCy and its English model, which are optional:
+   `pip install spacy && python -m spacy download en_core_web_lg`. Without them,
+   PII detection covers emails, phone numbers, SSNs, card numbers and IP addresses only.
+
+   The `.txt` files are generated locks. To change a dependency, edit the matching
+   `.in` file and regenerate:
+   `uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt`
 
 3. **Configure Environment:**
    Create `.env` and the encryption key (on Windows, `start.bat` does both):
@@ -92,11 +101,11 @@ python demo.py
 
 ## 🧪 Testing
 
-SentinelCore includes a test suite (75 tests covering Core, API, PII, Policy, TEE, Crypto, and security regressions).
+SentinelCore's test suite (91 tests) covers core logic, the API, PII, policy, crypto, encryption-key handling, and security regressions. CI runs it on Python 3.11 and 3.13 with `ruff` and `pip-audit`.
 
 ```bash
 # Run all tests
-python -m pytest tests/ -v
+python -m pytest -v
 ```
 
 ## 🏗️ Architecture

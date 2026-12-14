@@ -1,0 +1,17 @@
+# Server runtime dependencies. Edit this file, then regenerate the lock:
+#   uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+sqlalchemy
+psycopg2-binary        # PostgreSQL driver (SQLite needs nothing extra)
+cryptography           # AES-256-GCM
+PyJWT                  # login tokens
+bcrypt                 # password hashing
+slowapi                # rate limiting
+python-multipart       # OAuth2 login form
+pyyaml                 # YAML policy files
+faker                  # realistic replacements in redacted answers
+openai                 # OpenAI-compatible model API
+httpx
