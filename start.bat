@@ -8,9 +8,9 @@ REM Check if .env exists, if not create from example
 if not exist ".env" (
     echo [1/3] Creating .env from .env.example...
     copy .env.example .env
-    echo [INFO] Generated encryption key...
+    echo [INFO] Generating the encryption key and saving it to .env...
     python generate_key.py
-    echo [WARN] Please update .env with the generated key above.
+    echo [WARN] Back up .env: without its key, stored data cannot be recovered.
     echo.
 ) else (
     echo [1/3] .env file found, skipping key generation.

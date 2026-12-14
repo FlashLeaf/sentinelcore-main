@@ -1,12 +1,18 @@
 import base64
+import binascii
 import os
+import sys
+from pydantic import ValidationError, field_validator
 from pydantic_settings import BaseSettings
 from typing import Optional
 
+from backend.env_file import ENV_FILE
 
-def _generate_default_key() -> str:
-    """Generate a valid 32-byte base64-encoded key for first-time dev use."""
-    return base64.b64encode(os.urandom(32)).decode('utf-8')
+KEY_HELP = (
+    "DATABASE_ENCRYPTION_KEY must be a base64-encoded 32-byte key. "
+    "Create one with `python generate_key.py`, which writes it to .env. "
+    "Keep it: data encrypted with a key cannot be read with any other."
+)
 
 
 class Settings(BaseSettings):
@@ -14,7 +20,9 @@ class Settings(BaseSettings):
     
     # Database
     database_url: str = "sqlite:///./sentinelcore.db"
-    database_encryption_key: str = _generate_default_key()
+    # Required. There is deliberately no default: a key generated at startup
+    # would differ on every restart and make earlier data unreadable.
+    database_encryption_key: str
     
     # Azure Configuration
     azure_tenant_id: Optional[str] = None
@@ -37,9 +45,7 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://localhost:3000,http://localhost:8080,http://localhost:8501"
     
     # File the encryption key is persisted to on rotation
-    env_file_path: str = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"
-    )
+    env_file_path: str = ENV_FILE
     
     # TEE Configuration
     tee_mode: str = "simulated"  # "simulated" or "azure"
@@ -47,6 +53,17 @@ class Settings(BaseSettings):
     # Dashboard
     dashboard_port: int = 8501
     
+    @field_validator("database_encryption_key")
+    @classmethod
+    def _valid_encryption_key(cls, value: str) -> str:
+        try:
+            raw = base64.b64decode(value, validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError(KEY_HELP)
+        if len(raw) != 32:
+            raise ValueError(KEY_HELP)
+        return value
+
     @property
     def allowed_origins_list(self) -> list[str]:
         """Parse allowed_origins string into list."""
@@ -57,9 +74,18 @@ class Settings(BaseSettings):
     debug: bool = False
     
     class Config:
-        env_file = ".env"
+        env_file = ENV_FILE
         case_sensitive = False
 
 
+def _load_settings() -> Settings:
+    try:
+        return Settings()
+    except ValidationError as e:
+        if any(err["loc"] == ("database_encryption_key",) for err in e.errors()):
+            sys.exit(f"SentinelCore cannot start: {KEY_HELP} (looked in {ENV_FILE})")
+        raise
+
+
 # Global settings instance
-settings = Settings()
+settings = _load_settings()

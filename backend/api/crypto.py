@@ -7,6 +7,7 @@ from backend.database import get_db
 from backend.models import User, Memory
 from backend.auth.security import get_current_admin_user
 from backend.memory.crypto import MemoryCrypto
+from backend.memory.key_check import set_key_check
 from backend.config import settings
 
 router = APIRouter(prefix="/crypto", tags=["crypto"])
@@ -59,6 +60,7 @@ async def rotate_key(
     try:
         for mem in memories:
             mem.content_encrypted, _ = new_crypto.encrypt(plaintexts[mem.id])
+        set_key_check(db, new_crypto)
         db.commit()
     except Exception as e:
         db.rollback()

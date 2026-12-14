@@ -67,3 +67,12 @@ class User(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     last_active = Column(DateTime(timezone=True), onupdate=func.now())
     is_active = Column(Boolean, default=True)
+
+
+class EncryptionKeyCheck(Base):
+    """One value encrypted with the current key, checked at startup so a wrong
+    key is reported instead of silently hiding data. See memory/key_check.py."""
+    __tablename__ = "encryption_key_check"
+
+    id = Column(Integer, primary_key=True)
+    ciphertext = Column(LargeBinary, nullable=False)

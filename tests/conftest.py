@@ -9,8 +9,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # Set test environment variables BEFORE importing anything from backend.
 # Each run gets a fresh database: rows left by an earlier run were encrypted
 # with that run's key and cannot be decrypted by this one.
+import base64
 import tempfile
-os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(tempfile.mkdtemp(), "test_sentinelcore.db")
+_test_dir = tempfile.mkdtemp()
+os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(_test_dir, "test_sentinelcore.db")
+# The app refuses to start without a key; each run gets its own .env with one.
+_env_file = os.path.join(_test_dir, ".env")
+with open(_env_file, "w") as f:
+    f.write("DATABASE_ENCRYPTION_KEY=" + base64.b64encode(os.urandom(32)).decode() + "\n")
+os.environ["SENTINELCORE_ENV_FILE"] = _env_file
+os.environ.pop("DATABASE_ENCRYPTION_KEY", None)
 os.environ.setdefault("TEE_MODE", "simulated")
 
 
