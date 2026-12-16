@@ -77,7 +77,7 @@ class TestAdminChange:
         rules["policies"]["default"]["blocked_keywords"].append("audit-me")
         client.put("/policies", json=rules, headers=admin[1])
         logs = client.get("/audit_logs", params={"user_id": admin[0]}, headers=admin[1]).json()
-        updates = [l for l in logs["logs"] if l["request_type"] == "policy_update"]
+        updates = [line for line in logs["logs"] if line["request_type"] == "policy_update"]
         assert updates
         assert "audit-me" in updates[0]["details"]
 

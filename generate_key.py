@@ -51,10 +51,10 @@ def main() -> int:
     written = []
     for name, is_valid, generate in KEYS:
         prefix = name + "="
-        existing = [l[len(prefix):].strip() for l in lines if l.startswith(prefix)]
+        existing = [line[len(prefix):].strip() for line in lines if line.startswith(prefix)]
         if any(is_valid(v) for v in existing):
             continue
-        lines = [l for l in lines if not l.startswith(prefix)]
+        lines = [line for line in lines if not line.startswith(prefix)]
         lines.append(prefix + generate())
         written.append(name)
 

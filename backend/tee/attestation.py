@@ -8,9 +8,9 @@ import hashlib
 import json
 import time
 import uuid
-from dataclasses import dataclass, asdict
-from datetime import datetime, timedelta
-from typing import Optional
+from dataclasses import asdict, dataclass
+
+from backend.timeutil import utc_iso
 
 
 @dataclass
@@ -31,51 +31,51 @@ class AttestationReport:
     report_id: str
     claims: list
     token: str  # Simulated attestation token
-    
+
     def to_dict(self) -> dict:
         return asdict(self)
 
 
 class TEEAttestationService:
     """TEE attestation service supporting simulated and Azure modes."""
-    
+
     def __init__(self, mode: str = "simulated"):
         """
         Initialize attestation service.
-        
+
         Args:
             mode: 'simulated' for local dev, 'azure' for Azure Confidential VM
         """
         self.mode = mode
-        self._report_cache: Optional[AttestationReport] = None
+        self._report_cache: AttestationReport | None = None
         self._cache_expiry: float = 0
-    
+
     def verify_attestation(self) -> AttestationReport:
         """
         Verify TEE attestation and return report.
-        
+
         Returns:
             AttestationReport with verification results
         """
         # Use cached report if still valid (cache for 5 minutes)
         if self._report_cache and time.time() < self._cache_expiry:
             return self._report_cache
-        
+
         if self.mode == "azure":
             report = self._verify_azure()
         else:
             report = self._verify_simulated()
-        
+
         self._report_cache = report
         self._cache_expiry = time.time() + 300  # 5-minute cache
-        
+
         return report
-    
+
     def _verify_simulated(self) -> AttestationReport:
         """Generate simulated attestation report for local development."""
         report_id = str(uuid.uuid4())
-        timestamp = datetime.utcnow().isoformat() + "Z"
-        
+        timestamp = utc_iso()
+
         claims = [
             AttestationClaim(
                 name="x-ms-isolation-tee.x-ms-attestation-type",
@@ -108,7 +108,7 @@ class TEEAttestationService:
                 verified=True
             ),
         ]
-        
+
         # Generate simulated token (hash of claims for consistency)
         token_payload = json.dumps({
             "report_id": report_id,
@@ -116,7 +116,7 @@ class TEEAttestationService:
             "claims": [asdict(c) for c in claims]
         })
         token = hashlib.sha256(token_payload.encode()).hexdigest()
-        
+
         return AttestationReport(
             is_tee=True,
             mode="simulated",
@@ -126,11 +126,11 @@ class TEEAttestationService:
             claims=[asdict(c) for c in claims],
             token=f"sim_{token[:48]}"
         )
-    
+
     def _verify_azure(self) -> AttestationReport:
         """
         Verify attestation via Azure Attestation Service.
-        
+
         In a real deployment, this would:
         1. Read the SEV-SNP report from /dev/sev-guest
         2. Send it to Azure Attestation Service
@@ -139,8 +139,8 @@ class TEEAttestationService:
         # TODO: Implement real Azure attestation when deploying to Confidential VM
         # For now, return a report indicating Azure mode is configured but not verified
         report_id = str(uuid.uuid4())
-        timestamp = datetime.utcnow().isoformat() + "Z"
-        
+        timestamp = utc_iso()
+
         claims = [
             AttestationClaim(
                 name="x-ms-attestation-type",
@@ -153,7 +153,7 @@ class TEEAttestationService:
                 verified=False
             ),
         ]
-        
+
         return AttestationReport(
             is_tee=False,  # Not verified until real attestation
             mode="azure",
@@ -163,7 +163,7 @@ class TEEAttestationService:
             claims=[asdict(c) for c in claims],
             token="azure_unverified"
         )
-    
+
     def get_status_summary(self) -> dict:
         """Get a summary of TEE status for the dashboard."""
         report = self.verify_attestation()

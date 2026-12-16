@@ -1,43 +1,43 @@
 """Audit log API endpoints."""
-import json
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
-from typing import Optional
-from datetime import datetime, timedelta
-import io
 import csv
+import io
+import json
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 
-from backend.database import get_db
 from backend.audit_chain import verify_chain
-from backend.models import AuditLog, User
 from backend.auth.security import get_current_admin_user
-
+from backend.database import get_db
+from backend.models import AuditLog, User
+from backend.timeutil import utc_now_naive
 
 router = APIRouter(tags=["audit"])
 
 
 @router.get("/audit_logs")
 async def get_audit_logs(
-    user_id: Optional[str] = None,
+    user_id: str | None = None,
     limit: int = Query(default=100, le=1000),
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     """
     Retrieve audit logs with full details.
-    
+
     Args:
         user_id: Filter by user (optional)
         limit: Maximum number of logs to return
     """
     query = db.query(AuditLog).order_by(AuditLog.timestamp.desc())
-    
+
     if user_id:
         query = query.filter(AuditLog.user_id == user_id)
-    
+
     logs = query.limit(limit).all()
-    
+
     return {
         "count": len(logs),
         "logs": [
@@ -67,20 +67,20 @@ async def get_audit_stats(
     db: Session = Depends(get_db)
 ):
     """Get audit statistics for the last 24 hours."""
-    since = datetime.utcnow() - timedelta(hours=24)
-    
+    since = utc_now_naive() - timedelta(hours=24)
+
     total_requests = db.query(AuditLog).filter(AuditLog.timestamp >= since).count()
     successful_requests = db.query(AuditLog).filter(
         AuditLog.timestamp >= since,
-        AuditLog.success == True
+        AuditLog.success.is_(True)
     ).count()
-    
+
     # Count redactions safely (no eval!)
     logs_with_redactions = db.query(AuditLog).filter(
         AuditLog.timestamp >= since,
         AuditLog.redactions_made.isnot(None)
     ).all()
-    
+
     total_redactions = 0
     for log in logs_with_redactions:
         try:
@@ -88,7 +88,7 @@ async def get_audit_stats(
             total_redactions += len(redactions)
         except (json.JSONDecodeError, TypeError):
             continue
-    
+
     return {
         "period": "last_24_hours",
         "total_requests": total_requests,
@@ -120,16 +120,16 @@ async def export_audit_logs(
     Export audit logs as a downloadable CSV report for compliance.
     """
     logs = db.query(AuditLog).order_by(AuditLog.id.desc()).all()
-    
+
     output = io.StringIO()
     writer = csv.writer(output)
-    
+
     # Write header
     writer.writerow([
-        "ID", "Timestamp", "User_ID", "Request_Type", "Success", 
+        "ID", "Timestamp", "User_ID", "Request_Type", "Success",
         "Policy_Applied", "Violations", "Hash", "Prev_Hash"
     ])
-    
+
     # Write rows
     for log in logs:
         writer.writerow([
@@ -143,11 +143,11 @@ async def export_audit_logs(
             log.log_hash,
             log.prev_hash
         ])
-    
+
     output.seek(0)
-    
+
     return StreamingResponse(
-        iter([output.getvalue()]), 
+        iter([output.getvalue()]),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=sentinelcore_compliance_report.csv"}
     )

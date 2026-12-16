@@ -8,8 +8,7 @@ import json
 import random
 import threading
 import time
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
@@ -55,7 +54,7 @@ def append_audit_log(db: Session, **fields) -> AuditLog:
                 policy_violations=fields.get("policy_violations"),
                 details=fields.get("details"),
                 success=fields.get("success", True),
-                timestamp=datetime.now(timezone.utc).replace(tzinfo=None),
+                timestamp=datetime.now(UTC).replace(tzinfo=None),
                 prev_hash=last.log_hash if last else GENESIS,
             )
             entry.log_hash = entry_hash(entry)
@@ -70,7 +69,7 @@ def append_audit_log(db: Session, **fields) -> AuditLog:
     raise RuntimeError("Could not append to the audit log: too much contention")
 
 
-def verify_chain(db: Session, limit: Optional[int] = None) -> dict:
+def verify_chain(db: Session, limit: int | None = None) -> dict:
     """Recompute every hash from the start of the log and check each link."""
     query = db.query(AuditLog).order_by(AuditLog.id.asc())
     entries = query.limit(limit).all() if limit else query.all()

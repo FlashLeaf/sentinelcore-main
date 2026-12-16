@@ -70,7 +70,7 @@ def start(deployment, env_text, steps):
     })
     proc = subprocess.run([sys.executable, "-c", CHILD], cwd=REPO_ROOT, env=env,
                           capture_output=True, text=True, timeout=120)
-    results = [l for l in proc.stdout.splitlines() if l.startswith("RESULT ")]
+    results = [line for line in proc.stdout.splitlines() if line.startswith("RESULT ")]
     return proc, (json.loads(results[-1][7:]) if results else None)
 
 
@@ -133,8 +133,8 @@ def run_generate_key(env_file):
 
 
 def key_in(env_file):
-    keys = [l.split("=", 1)[1] for l in env_file.read_text().splitlines()
-            if l.startswith("DATABASE_ENCRYPTION_KEY=")]
+    keys = [line.split("=", 1)[1] for line in env_file.read_text().splitlines()
+            if line.startswith("DATABASE_ENCRYPTION_KEY=")]
     assert len(keys) == 1
     return keys[0]
 

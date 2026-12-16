@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 import textwrap
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -56,7 +56,7 @@ def start(tmp_path, env_text, step="login", token=""):
     })
     proc = subprocess.run([sys.executable, "-c", CHILD], cwd=REPO_ROOT, env=env,
                           capture_output=True, text=True, timeout=120)
-    results = [l for l in proc.stdout.splitlines() if l.startswith("RESULT ")]
+    results = [line for line in proc.stdout.splitlines() if line.startswith("RESULT ")]
     return proc, (json.loads(results[-1][7:]) if results else None)
 
 
@@ -93,7 +93,7 @@ def test_login_token_still_works_after_a_restart(tmp_path):
 def test_token_signed_with_the_old_default_is_rejected(test_client):
     test_client.post("/auth/register", json={"user_id": "forge_victim", "password": "pw-123456"})
     forged = jwt.encode(
-        {"sub": "forge_victim", "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
+        {"sub": "forge_victim", "exp": datetime.now(UTC) + timedelta(hours=1)},
         OLD_DEFAULT, algorithm="HS256")
     r = test_client.get("/get_memories/forge_victim",
                         headers={"Authorization": f"Bearer {forged}"})
@@ -109,8 +109,8 @@ def run_generate_key(env_file):
 
 
 def secret_in(env_file):
-    values = [l.split("=", 1)[1] for l in env_file.read_text().splitlines()
-              if l.startswith("SECRET_KEY=")]
+    values = [line.split("=", 1)[1] for line in env_file.read_text().splitlines()
+              if line.startswith("SECRET_KEY=")]
     assert len(values) == 1
     return values[0]
 
