@@ -14,7 +14,7 @@ own pull request. Item numbers (#n) refer to the December 2026 repository audit.
 - [x] #1 `SECRET_KEY` required, no public default; Dockerfile stops copying `.env.example`
 - [x] #2 Policy editing: admins only, through the API, audited
 - [x] #5, #11, #10 Login rate limit; password and user-name rules; escape user names in `dashboard/app.js`
-- [ ] #6, #7 Memory TTL comes from the policy; unknown policy names are rejected
+- [x] #6, #7 Memory TTL comes from the policy; unknown policy names are rejected
 - [ ] #9 Expired memories hidden and cleaned up automatically
 - [ ] #12 Audit log appends are safe under concurrent requests
 - [ ] #8 (small part) Fix the `credit_card` keyword; real fix in Phase 2

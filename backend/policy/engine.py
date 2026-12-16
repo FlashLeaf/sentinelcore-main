@@ -8,6 +8,10 @@ from pathlib import Path
 from backend.policy.schema import validate_rules
 
 
+class UnknownPolicyError(KeyError):
+    """A policy tag that is not in the rules."""
+
+
 class PolicyEngine:
     """Policy enforcement engine supporting multiple named policies.
     
@@ -79,9 +83,16 @@ class PolicyEngine:
         self.rules = self._load_rules()
     
     def _get_policy(self, policy_tag: str = "default") -> dict:
-        """Get a specific policy by tag, falling back to default."""
+        """Get a policy by tag. An unknown tag is an error, never a silent
+        fallback to 'default': a typo must not weaken the policy applied."""
         policies = self.rules.get("policies", {})
-        return policies.get(policy_tag, policies.get("default", self.DEFAULT_POLICY))
+        if policy_tag not in policies:
+            raise UnknownPolicyError(policy_tag)
+        return policies[policy_tag]
+
+    def require_policy(self, policy_tag: str) -> None:
+        """Raise UnknownPolicyError if the tag is not a defined policy."""
+        self._get_policy(policy_tag)
     
     def get_available_policies(self) -> List[str]:
         """Return list of available policy tag names."""
@@ -176,3 +187,16 @@ class PolicyEngine:
 # Global instance
 from backend.config import settings
 policy_engine = PolicyEngine(settings.policy_rules_path)
+
+
+def require_known_policy(policy_tag: str) -> None:
+    """For API handlers: a 400 naming the valid policies if the tag is unknown."""
+    from fastapi import HTTPException
+    try:
+        policy_engine.require_policy(policy_tag)
+    except UnknownPolicyError:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown policy_tag '{policy_tag}'. "
+                   f"Available: {', '.join(policy_engine.get_available_policies())}",
+        )
