@@ -52,14 +52,20 @@ SentinelCore is a framework designed to solve the privacy-utility paradox in Gen
    `uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt`
 
 3. **Configure Environment:**
-   Create `.env` and the encryption key (on Windows, `start.bat` does both):
+   Create `.env` and its two keys (on Windows, `start.bat` does both):
    ```bash
    cp .env.example .env
-   python generate_key.py   # saves DATABASE_ENCRYPTION_KEY to .env
+   python generate_key.py   # saves DATABASE_ENCRYPTION_KEY and SECRET_KEY to .env
    ```
-   The server refuses to start without a valid key, or with a key that does not match
-   the database. **Back up `.env`**: data encrypted with its key cannot be read with any
-   other. `generate_key.py` never replaces an existing key; use key rotation to change it.
+   The server refuses to start without a valid encryption key, with a key that does not
+   match the database, or without a `SECRET_KEY` of at least 32 random characters (it
+   signs login tokens; there is no built-in default). **Back up `.env`**: data encrypted
+   with its key cannot be read with any other. `generate_key.py` never replaces an
+   existing encryption key; use key rotation to change it.
+
+   With Docker, the image contains no `.env`. Pass the keys at run time, for example
+   `docker compose --env-file .env up`, which fills `DATABASE_ENCRYPTION_KEY` and
+   `SECRET_KEY` in `docker-compose.yml`.
 
 ### Running the System
 
@@ -101,7 +107,7 @@ python demo.py
 
 ## 🧪 Testing
 
-SentinelCore's test suite (91 tests) covers core logic, the API, PII, policy, crypto, encryption-key handling, and security regressions. CI runs it on Python 3.11 and 3.13 with `ruff` and `pip-audit`.
+SentinelCore's test suite (100 tests) covers core logic, the API, PII, policy, crypto, encryption-key handling, and security regressions. CI runs it on Python 3.11 and 3.13 with `ruff` and `pip-audit`.
 
 ```bash
 # Run all tests

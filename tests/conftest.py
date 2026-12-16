@@ -17,8 +17,10 @@ os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(_test_dir, "test_sentin
 _env_file = os.path.join(_test_dir, ".env")
 with open(_env_file, "w") as f:
     f.write("DATABASE_ENCRYPTION_KEY=" + base64.b64encode(os.urandom(32)).decode() + "\n")
+    f.write("SECRET_KEY=" + base64.urlsafe_b64encode(os.urandom(48)).decode() + "\n")
 os.environ["SENTINELCORE_ENV_FILE"] = _env_file
 os.environ.pop("DATABASE_ENCRYPTION_KEY", None)
+os.environ.pop("SECRET_KEY", None)
 os.environ.setdefault("TEE_MODE", "simulated")
 
 
