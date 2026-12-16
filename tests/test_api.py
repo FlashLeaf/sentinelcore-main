@@ -146,8 +146,8 @@ class TestAudit:
 class TestE2E:
     def test_full_flow(self, client, admin_headers):
         uid = f"e2e_{int(time.time()*1000)}"
-        client.post("/auth/register", json={"user_id": uid, "password": "pass"})
-        r_auth = client.post("/auth/token", data={"username": uid, "password": "pass"})
+        client.post("/auth/register", json={"user_id": uid, "password": "pass-1234"})
+        r_auth = client.post("/auth/token", data={"username": uid, "password": "pass-1234"})
         u_headers = {"Authorization": f"Bearer {r_auth.json()['access_token']}"}
         
         # Infer
