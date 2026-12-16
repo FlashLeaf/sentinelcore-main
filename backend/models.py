@@ -55,7 +55,7 @@ class AuditLog(Base):
     log_hash = Column(String(64), nullable=True)  # SHA-256 hash of this entry
     # Hash of previous entry (chain). Unique: two entries pointing at the same
     # predecessor would fork the chain, so the database refuses the second.
-    prev_hash = Column(String(64), nullable=True, unique=True)
+    prev_hash = Column(String(64), nullable=True, unique=True, index=True)
 
 
 class User(Base):

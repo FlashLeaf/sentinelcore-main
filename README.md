@@ -67,6 +67,12 @@ SentinelCore is a framework designed to solve the privacy-utility paradox in Gen
    `docker compose --env-file .env up`, which fills `DATABASE_ENCRYPTION_KEY` and
    `SECRET_KEY` in `docker-compose.yml`.
 
+4. **Database schema:** the server applies any pending migrations (Alembic, in
+   `backend/migrations/`) at startup, so there is nothing to run by hand. A database made
+   before migrations existed is upgraded in place. To change the schema, edit
+   `backend/models.py`, run `alembic revision --autogenerate -m "what changed"`, and
+   review and commit the new file; `tests/test_migrations.py` fails if they drift apart.
+
 ### Running the System
 
 Start the FastAPI backend:
