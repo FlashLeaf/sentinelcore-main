@@ -217,3 +217,38 @@ def test_rotation_refuses_when_key_comes_from_process_environment(client, admin_
     r = client.post("/crypto/rotate_key", headers=admin_headers)
     assert r.status_code == 409
     assert "DATABASE_ENCRYPTION_KEY" not in env_file.read_text()
+
+
+class TestLoginTokens:
+    """Token checks that must hold whichever JWT library signs them."""
+
+    def _token_for(self, client):
+        uid, _ = _register(client)
+        return _login(client, uid)["Authorization"].split(" ", 1)[1]
+
+    def test_valid_token_is_accepted(self, client):
+        token = self._token_for(client)
+        assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+    def test_tampered_signature_is_rejected(self, client):
+        token = self._token_for(client)
+        head, payload, sig = token.split(".")
+        forged = f"{head}.{payload}.{'A' if sig[0] != 'A' else 'B'}{sig[1:]}"
+        assert client.get("/auth/me", headers={"Authorization": f"Bearer {forged}"}).status_code == 401
+
+    def test_unsigned_token_is_rejected(self, client):
+        import base64, json
+        token = self._token_for(client)
+        payload = token.split(".")[1]
+        header = base64.urlsafe_b64encode(json.dumps({"alg": "none", "typ": "JWT"}).encode()).decode().rstrip("=")
+        assert client.get("/auth/me", headers={"Authorization": f"Bearer {header}.{payload}."}).status_code == 401
+
+    def test_expired_token_is_rejected(self, client):
+        from datetime import timedelta
+        from backend.auth.security import create_access_token
+        uid, _ = _register(client)
+        token = create_access_token({"sub": uid}, expires_delta=timedelta(seconds=-5))
+        assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+
+    def test_garbage_token_is_rejected(self, client):
+        assert client.get("/auth/me", headers={"Authorization": "Bearer not-a-token"}).status_code == 401

@@ -1,0 +1,5 @@
+# Optional Streamlit dashboard (dashboard/streamlit_app.py).
+#   uv pip compile requirements-dashboard.in --universal --python-version 3.11 -o requirements-dashboard.txt
+-c requirements.txt
+streamlit
+requests
