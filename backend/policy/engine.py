@@ -1,8 +1,11 @@
 """Policy enforcement engine with per-policy-tag support."""
 import json
+import os
 import yaml
 from typing import Dict, List, Optional
 from pathlib import Path
+
+from backend.policy.schema import validate_rules
 
 
 class PolicyEngine:
@@ -67,7 +70,8 @@ class PolicyEngine:
                     }
                 }
             }
-        
+
+        validate_rules(rules)
         return rules
     
     def reload_rules(self):
@@ -149,17 +153,23 @@ class PolicyEngine:
         }
     
     def save_rules(self, rules: dict, path: Optional[str] = None):
-        """Save rules back to file (for dashboard editor)."""
+        """Validate rules, write them atomically, and start using them.
+
+        Raises InvalidRulesError (and changes nothing) if the rules are invalid.
+        """
+        validate_rules(rules)
         target = Path(path) if path else self.rules_path
         if not target:
             raise ValueError("No rules path specified")
-        
-        with open(target, 'w') as f:
+
+        tmp = target.with_name(target.name + ".tmp")
+        with open(tmp, 'w') as f:
             if target.suffix in ('.yaml', '.yml'):
-                yaml.dump(rules, f, default_flow_style=False)
+                yaml.safe_dump(rules, f, default_flow_style=False)
             else:
                 json.dump(rules, f, indent=2)
-        
+            f.write("\n")
+        os.replace(tmp, target)
         self.rules = rules
 
 

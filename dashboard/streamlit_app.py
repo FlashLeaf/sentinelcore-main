@@ -404,16 +404,6 @@ elif page == "🔧 Policy Editor":
     st.markdown('<div class="main-header">🔧 Policy Editor</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-header">View and edit policy rules (JSON/YAML)</div>', unsafe_allow_html=True)
     
-    # Load current rules
-    import os
-    rules_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "backend", "policy", "rules.json")
-    
-    try:
-        with open(rules_path, 'r') as f:
-            current_rules = json.load(f)
-    except Exception:
-        current_rules = {"error": "Could not load rules file"}
-    
     # Display current policies
     policies = api_get("/policies")
     if "error" not in policies:
@@ -422,33 +412,45 @@ elif page == "🔧 Policy Editor":
             details = policies.get("details", {}).get(tag, {})
             with st.expander(f"📜 Policy: `{tag}` — TTL: {details.get('ttl_hours', '?')}h"):
                 st.json(details)
-    
+
     st.divider()
-    
-    # Editor
-    st.subheader("Edit Rules")
-    st.caption("Edit the JSON below and click Save to update policies.")
-    
-    edited_rules = st.text_area(
-        "Rules JSON",
-        value=json.dumps(current_rules, indent=2),
-        height=400,
-        key="rules_editor"
-    )
-    
-    if st.button("💾 Save Rules", type="primary"):
-        try:
-            parsed = json.loads(edited_rules)
-            with open(rules_path, 'w') as f:
-                json.dump(parsed, f, indent=2)
-            
-            # Reload in the engine
-            api_get("/policies")  # This triggers a fresh read
-            st.success("✅ Rules saved successfully! Restart the server to apply.")
-        except json.JSONDecodeError as e:
-            st.error(f"Invalid JSON: {e}")
-        except Exception as e:
-            st.error(f"Error saving: {e}")
+
+    # Editing goes through the API (admins only, validated, audited); the dashboard
+    # never writes the rules file itself.
+    if st.session_state.get("role") != "admin":
+        st.info("Only admins can edit policy rules.")
+    else:
+        st.subheader("Edit Rules")
+        st.caption("Edit the JSON below and click Save. Changes apply immediately and are audit-logged.")
+
+        current_rules = api_get("/policies/rules")
+        edited_rules = st.text_area(
+            "Rules JSON",
+            value=json.dumps(current_rules, indent=2),
+            height=400,
+            key="rules_editor"
+        )
+
+        if st.button("💾 Save Rules", type="primary"):
+            try:
+                parsed = json.loads(edited_rules)
+            except json.JSONDecodeError as e:
+                st.error(f"Invalid JSON: {e}")
+            else:
+                try:
+                    resp = requests.put(f"{API_BASE}/policies", json=parsed,
+                                        headers=get_headers(), timeout=10)
+                except requests.RequestException as e:
+                    st.error(f"Error saving: {e}")
+                else:
+                    if resp.ok:
+                        st.success("✅ Rules saved and applied.")
+                    else:
+                        try:
+                            detail = resp.json().get("detail", resp.text)
+                        except ValueError:
+                            detail = resp.text
+                        st.error(f"Not saved ({resp.status_code}): {detail}")
 
 
 # ─── Page: User Management ──────────────────────────────────────────────────
