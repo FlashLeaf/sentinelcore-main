@@ -66,12 +66,13 @@ app.add_middleware(
 )
 
 # Include routers
-from backend.api import infer, memory, audit, auth, crypto
+from backend.api import infer, memory, audit, auth, crypto, policy
 app.include_router(auth.router)
 app.include_router(infer.router)
 app.include_router(memory.router)
 app.include_router(audit.router)
 app.include_router(crypto.router)
+app.include_router(policy.router)
 
 # Mount dashboard static files (fallback HTML dashboard)
 import os
@@ -102,20 +103,6 @@ async def get_attestation():
     from backend.tee.enclave import enclave_context
     report = enclave_context.attestation.verify_attestation()
     return report.to_dict()
-
-
-@app.get("/policies")
-async def get_policies():
-    """Get available policy configurations."""
-    from backend.policy.engine import policy_engine
-    policies = policy_engine.get_available_policies()
-    return {
-        "available_policies": policies,
-        "details": {
-            tag: policy_engine.get_policy_summary(tag)
-            for tag in policies
-        }
-    }
 
 
 if __name__ == "__main__":
