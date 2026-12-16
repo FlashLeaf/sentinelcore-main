@@ -24,7 +24,8 @@ def make_session(tmp_path):
         conn.execute("PRAGMA journal_mode=WAL")
 
     Base.metadata.create_all(engine)
-    return sessionmaker(bind=engine)
+    yield sessionmaker(bind=engine)
+    engine.dispose()
 
 
 def _hammer(make_session):
@@ -71,6 +72,7 @@ def test_chain_holds_across_processes_without_the_in_process_lock(make_session, 
     """Several server processes do not share the lock: the database constraint
     plus retry must still keep the chain linear."""
     import contextlib
+
     from backend import audit_chain
     monkeypatch.setattr(audit_chain, "_append_lock", contextlib.nullcontext())
     assert _hammer(make_session) == []

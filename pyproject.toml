@@ -1,7 +1,20 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
 [tool.ruff.lint]
-# Errors that break code: syntax errors, undefined names, invalid comparisons.
-# The full rule set (163 findings today) is enabled in the Phase 0 cleanup item.
-select = ["E9", "F63", "F7", "F82"]
+# pycodestyle, pyflakes, warnings, bugbear, pyupgrade, import order, naive datetimes.
+select = ["E", "F", "W", "B", "UP", "I", "DTZ"]
+ignore = [
+    "E501",   # long lines: left to the formatter's judgement
+    "B008",   # Depends(...) in argument defaults is FastAPI's documented pattern
+]
+
+[tool.ruff.lint.per-file-ignores]
+# These put the repo root on sys.path or set env vars before importing the app.
+"tests/*" = ["E402"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# A deprecation raised from SentinelCore's own code fails the test run.
+filterwarnings = ["error::DeprecationWarning:backend.*"]

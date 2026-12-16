@@ -41,14 +41,22 @@ def _legacy_db(path, audit_rows):
     con.close()
 
 
+def _inspect(url, fn):
+    engine = create_engine(url)
+    try:
+        return fn(inspect(engine))
+    finally:
+        engine.dispose()
+
+
 def _unique_indexes(url, table):
-    return {tuple(i["column_names"]) for i in inspect(create_engine(url)).get_indexes(table) if i["unique"]}
+    return _inspect(url, lambda i: {tuple(x["column_names"]) for x in i.get_indexes(table) if x["unique"]})
 
 
 def test_new_database_is_built_by_the_migrations(tmp_path):
     url = f"sqlite:///{tmp_path / 'new.db'}"
     upgrade_to_head(url)
-    tables = set(inspect(create_engine(url)).get_table_names())
+    tables = set(_inspect(url, lambda i: i.get_table_names()))
     assert {"users", "memories", "audit_logs", "encryption_key_check", "alembic_version"} <= tables
     assert ("prev_hash",) in _unique_indexes(url, "audit_logs")
 
@@ -63,7 +71,7 @@ def test_pre_migration_database_is_upgraded_and_keeps_its_data(tmp_path):
     assert con.execute("SELECT user_id FROM users").fetchall() == [("alice",)]
     assert con.execute("SELECT count(*) FROM audit_logs").fetchone() == (2,)
     con.close()
-    assert "encryption_key_check" in inspect(create_engine(url)).get_table_names()
+    assert "encryption_key_check" in _inspect(url, lambda i: i.get_table_names())
     assert ("prev_hash",) in _unique_indexes(url, "audit_logs")
 
 
@@ -77,9 +85,12 @@ def test_forked_audit_log_stops_the_upgrade_with_a_clear_message(tmp_path):
 def test_models_match_the_migrations(tmp_path):
     from alembic.autogenerate import compare_metadata
     from alembic.migration import MigrationContext
+
     from backend.models import Base
     url = f"sqlite:///{tmp_path / 'drift.db'}"
     upgrade_to_head(url)
-    with create_engine(url).connect() as conn:
+    engine = create_engine(url)
+    with engine.connect() as conn:
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+    engine.dispose()
     assert diff == [], f"models and migrations differ; add a migration: {diff}"

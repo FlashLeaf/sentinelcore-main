@@ -5,11 +5,10 @@ memory usage, and TEE attestation status.
 
 Run with: streamlit run dashboard/streamlit_app.py
 """
-import streamlit as st
-import requests
 import json
-import time
-from datetime import datetime
+
+import requests
+import streamlit as st
 
 # ─── Configuration ───────────────────────────────────────────────────────────
 API_BASE = "http://localhost:8000"
@@ -103,7 +102,7 @@ def api_post(endpoint: str, data: dict = None, data_type: str = "json") -> dict:
     except requests.exceptions.HTTPError as e:
         try:
             return {"error": e.response.json().get("detail", str(e))}
-        except:
+        except ValueError:
             return {"error": str(e)}
     except Exception as e:
         return {"error": str(e)}
@@ -123,15 +122,15 @@ def api_delete(endpoint: str) -> dict:
 if "token" not in st.session_state:
     st.markdown('<div class="main-header">🛡️ SentinelCore Login</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-header">Please authenticate to continue</div>', unsafe_allow_html=True)
-    
+
     tab1, tab2 = st.tabs(["Login", "Register"])
-    
+
     with tab1:
         with st.form("login_form"):
             l_username = st.text_input("User ID")
             l_password = st.text_input("Password", type="password")
             submitted = st.form_submit_button("Login")
-            
+
             if submitted:
                 res = api_post("/auth/token", {"username": l_username, "password": l_password}, data_type="form")
                 if "error" in res:
@@ -144,21 +143,21 @@ if "token" not in st.session_state:
                         st.session_state["user_id"] = me["user_id"]
                         st.session_state["role"] = me["role"]
                     st.rerun()
-                    
+
     with tab2:
         with st.form("register_form"):
             r_username = st.text_input("User ID")
             r_password = st.text_input("Password", type="password")
             st.caption("New accounts are regular users. Admins are created on the server with create_admin.py.")
             reg_submit = st.form_submit_button("Register")
-            
+
             if reg_submit:
                 res = api_post("/auth/register", {"user_id": r_username, "password": r_password})
                 if "error" in res:
                     st.error(f"Registration failed: {res['error']}")
                 else:
                     st.success("Registered successfully! Please login.")
-                    
+
     st.stop()
 
 
@@ -166,23 +165,23 @@ if "token" not in st.session_state:
 with st.sidebar:
     st.markdown("# 🛡️ SentinelCore")
     st.markdown("**Confidential AI Dashboard**")
-    
+
     st.info(f"👤 Logged in as: **{st.session_state.get('user_id')}**\n\n🛡️ Role: **{st.session_state.get('role')}**")
     if st.button("🚪 Logout"):
         st.session_state.clear()
         st.rerun()
-        
+
     st.divider()
-    
+
     # Health check
     health = api_get("/health")
     if "error" not in health:
-        st.success(f"✅ Server Online")
+        st.success("✅ Server Online")
         st.caption(f"TEE Mode: `{health.get('tee_mode', 'unknown')}`")
     else:
         st.error("❌ Server Offline")
         st.caption(f"Error: {health.get('error', 'Unknown')}")
-    
+
     st.divider()
     page = st.radio("Navigate", [
         "📊 Overview",
@@ -192,7 +191,7 @@ with st.sidebar:
         "👤 User Management",
         "🔒 TEE Status"
     ])
-    
+
     st.divider()
     if st.button("🔄 Refresh Data"):
         st.rerun()
@@ -202,11 +201,11 @@ with st.sidebar:
 if page == "📊 Overview":
     st.markdown('<div class="main-header">📊 Dashboard Overview</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-header">Real-time monitoring of SentinelCore data flow</div>', unsafe_allow_html=True)
-    
+
     # Stats cards
     stats = api_get("/audit/stats")
     col1, col2, col3, col4 = st.columns(4)
-    
+
     with col1:
         st.metric("Total Requests (24h)", stats.get("total_requests", 0))
     with col2:
@@ -215,9 +214,9 @@ if page == "📊 Overview":
         st.metric("Failed / Blocked", stats.get("failed_requests", 0))
     with col4:
         st.metric("PII Redactions", stats.get("total_redactions", 0))
-    
+
     st.divider()
-    
+
     # Pipeline flow
     st.subheader("🔄 Request Pipeline Flow")
     flow_cols = st.columns(6)
@@ -234,9 +233,9 @@ if page == "📊 Overview":
             st.markdown(f"### {icon}")
             st.markdown(f"**{label}**")
             st.caption(desc)
-    
+
     st.divider()
-    
+
     # Recent logs preview
     st.subheader("📋 Recent Requests")
     logs_data = api_get("/audit_logs?limit=10")
@@ -251,7 +250,7 @@ if page == "📊 Overview":
             )
     else:
         st.info("No requests recorded yet. Try sending a request via the Inference tab.")
-    
+
     # Available policies
     st.divider()
     st.subheader("📜 Available Policies")
@@ -266,13 +265,13 @@ if page == "📊 Overview":
 elif page == "💬 Inference":
     st.markdown('<div class="main-header">💬 Inference Console</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-header">Send prompts through the SentinelCore pipeline</div>', unsafe_allow_html=True)
-    
+
     col1, col2 = st.columns([2, 1])
-    
+
     with col1:
         prompt = st.text_area("Prompt", placeholder="Enter your prompt here...", height=120)
         policy_tag = st.selectbox("Policy Tag", ["default", "strict", "open"])
-        
+
         if st.button("🚀 Send Inference Request", type="primary"):
             if prompt:
                 with st.spinner("Processing..."):
@@ -280,31 +279,31 @@ elif page == "💬 Inference":
                         "prompt": prompt,
                         "policy_tag": policy_tag
                     })
-                
+
                 if "error" in result:
                     st.error(f"⚠️ {result['error']}")
                 else:
                     st.success("✅ Response received")
-                    
+
                     st.markdown("**Response:**")
                     st.info(result.get("response", ""))
-                    
+
                     col_a, col_b = st.columns(2)
                     with col_a:
                         st.metric("Memory Count", result.get("memory_count", 0))
                     with col_b:
                         st.metric("Redactions Applied", len(result.get("redactions", [])))
-                    
+
                     if result.get("input_pii_detected"):
                         st.warning(f"⚠️ Input PII detected: {len(result['input_pii_detected'])} items")
                         st.json(result["input_pii_detected"])
-                    
+
                     if result.get("redactions"):
                         st.markdown("**Redactions:**")
                         st.json(result["redactions"])
             else:
                 st.warning("Please enter a prompt")
-    
+
     with col2:
         st.markdown("### 📋 Quick Examples")
         st.markdown("Try these prompts:")
@@ -323,7 +322,7 @@ elif page == "💬 Inference":
 elif page == "📋 Audit Logs":
     st.markdown('<div class="main-header">📋 Audit Logs</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-header">Transparent record of all decisions and policy actions</div>', unsafe_allow_html=True)
-    
+
     # Chain verification
     chain = api_get("/audit/verify_chain?limit=100")
     if "error" not in chain:
@@ -331,26 +330,26 @@ elif page == "📋 Audit Logs":
             st.success(f"🔗 Audit chain intact — {chain.get('checked', 0)} entries verified")
         else:
             st.error(f"🔗 Chain BROKEN at log ID {chain.get('broken_at_log_id')} — possible tampering!")
-    
+
     # Filters
     col1, col2 = st.columns(2)
     with col1:
         filter_user = st.text_input("Filter by User ID", key="audit_filter")
     with col2:
         limit = st.slider("Max results", 10, 200, 50)
-    
+
     # Fetch logs
     url = f"/audit_logs?limit={limit}"
     if filter_user:
         url += f"&user_id={filter_user}"
-    
+
     logs_data = api_get(url)
-    
+
     if "error" not in logs_data and logs_data.get("logs"):
         for log in logs_data["logs"]:
             status = "✅" if log.get("success") else "❌"
             ts = log.get("timestamp", "")[:19]
-            
+
             with st.expander(f"{status} {ts} | {log.get('request_type', '')} | User: {log.get('user_id', '')[:20]}"):
                 col_a, col_b = st.columns(2)
                 with col_a:
@@ -374,10 +373,10 @@ elif page == "📋 Audit Logs":
                             st.json(json.loads(log["details"]))
                         except json.JSONDecodeError:
                             pass
-                
+
                 # Hash chain info
                 st.caption(f"Hash: `{log.get('log_hash', 'N/A')[:16]}...` | Prev: `{log.get('prev_hash', 'N/A')[:16]}...`")
-        
+
         st.divider()
         st.subheader("📥 Export Compliance Report")
         if st.button("Generate CSV Report"):
@@ -403,7 +402,7 @@ elif page == "📋 Audit Logs":
 elif page == "🔧 Policy Editor":
     st.markdown('<div class="main-header">🔧 Policy Editor</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-header">View and edit policy rules (JSON/YAML)</div>', unsafe_allow_html=True)
-    
+
     # Display current policies
     policies = api_get("/policies")
     if "error" not in policies:
@@ -457,19 +456,19 @@ elif page == "🔧 Policy Editor":
 elif page == "👤 User Management":
     st.markdown('<div class="main-header">👤 User Management</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-header">Memory stats and "Forget Me" controls</div>', unsafe_allow_html=True)
-    
+
     user_id = st.text_input("Enter User ID", key="user_mgmt")
-    
+
     if user_id:
         col1, col2 = st.columns(2)
-        
+
         with col1:
             st.subheader("📊 Memory Stats")
             memories = api_get(f"/get_memories/{user_id}")
             if "error" not in memories:
                 st.metric("Total Memories", memories.get("total_memories", 0))
                 st.metric("Active", memories.get("active_memories", 0))
-                
+
                 if memories.get("memories"):
                     st.markdown("---")
                     for mem in memories["memories"][:5]:
@@ -481,18 +480,18 @@ elif page == "👤 User Management":
                         )
             else:
                 st.info("No memories found for this user.")
-        
+
         with col2:
             st.subheader("🗑️ Forget Me")
             st.warning("⚠️ This will permanently delete ALL data for this user.")
-            
+
             if st.button("🗑️ Execute Forget Me", type="primary"):
                 with st.spinner("Deleting..."):
                     result = api_delete(f"/sanitize_user/{user_id}")
-                
+
                 if "error" not in result:
                     st.success(f"✅ Deleted {result.get('deleted_count', 0)} memories")
-                    
+
                     # Show deletion proof
                     proof = result.get("deletion_proof", {})
                     if proof:
@@ -506,30 +505,30 @@ elif page == "👤 User Management":
 elif page == "🔒 TEE Status":
     st.markdown('<div class="main-header">🔒 TEE Attestation Status</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-header">Trusted Execution Environment verification</div>', unsafe_allow_html=True)
-    
+
     attestation = api_get("/attestation")
-    
+
     if "error" not in attestation:
         col1, col2 = st.columns(2)
-        
+
         with col1:
             if attestation.get("is_tee"):
                 st.success("🟢 TEE Active")
             else:
                 st.warning("🟡 TEE Not Verified")
-            
+
             st.metric("Mode", attestation.get("mode", "unknown"))
             st.metric("Platform", attestation.get("platform", "unknown"))
             st.caption(f"Report ID: `{attestation.get('report_id', 'N/A')}`")
             st.caption(f"Verified at: `{attestation.get('timestamp', 'N/A')}`")
-        
+
         with col2:
             st.subheader("Attestation Claims")
             claims = attestation.get("claims", [])
             for claim in claims:
                 verified = "✅" if claim.get("verified") else "❌"
                 st.markdown(f"{verified} **{claim.get('name', '')}:** `{claim.get('value', '')}`")
-                
+
             st.divider()
             st.subheader("🔐 Cryptographic Controls")
             st.warning("Rotating the master key will decrypt and re-encrypt all memory securely.")
@@ -540,7 +539,7 @@ elif page == "🔒 TEE Status":
                     st.success(f"✅ Key rotated successfully! Re-encrypted {res.get('memories_reencrypted', 0)} memories.")
                 else:
                     st.error(f"Failed to rotate key: {res['error']}")
-        
+
         st.divider()
         st.subheader("Raw Attestation Report")
         st.json(attestation)

@@ -1,23 +1,24 @@
 """Authentication endpoints."""
 from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
 from pydantic import BaseModel, field_validator
+from sqlalchemy.orm import Session
 
-from backend.database import get_db
-from backend.models import User
-from backend.auth.security import (
-    verify_password,
-    get_password_hash,
-    create_access_token,
-    get_current_user,
-    _DUMMY_HASH,
-)
 from backend.auth import lockout
 from backend.auth.rules import check_password, check_user_id
+from backend.auth.security import (
+    _DUMMY_HASH,
+    create_access_token,
+    get_current_user,
+    get_password_hash,
+    verify_password,
+)
 from backend.config import settings
+from backend.database import get_db
 from backend.limiter import limiter
+from backend.models import User
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -61,7 +62,7 @@ def register_user(request: Request, user_in: UserCreate, db: Session = Depends(g
             status_code=400,
             detail="The user with this user_id already exists in the system",
         )
-    
+
     user = User(
         user_id=user_in.user_id,
         hashed_password=get_password_hash(user_in.password),
@@ -70,7 +71,7 @@ def register_user(request: Request, user_in: UserCreate, db: Session = Depends(g
     db.add(user)
     db.commit()
     db.refresh(user)
-    
+
     return UserResponse(
         user_id=user.user_id,
         role=user.role,
@@ -115,7 +116,7 @@ def login_access_token(
         data={"sub": user.user_id, "role": user.role},
         expires_delta=access_token_expires
     )
-    
+
     return {
         "access_token": access_token,
         "token_type": "bearer"

@@ -13,8 +13,9 @@ os.environ.setdefault("TEE_MODE", "simulated")
 @pytest.fixture(scope="module")
 def client():
     from fastapi.testclient import TestClient
-    from backend.main import app
+
     from backend.database import init_db
+    from backend.main import app
     init_db()
     return TestClient(app)
 
@@ -237,7 +238,8 @@ class TestLoginTokens:
         assert client.get("/auth/me", headers={"Authorization": f"Bearer {forged}"}).status_code == 401
 
     def test_unsigned_token_is_rejected(self, client):
-        import base64, json
+        import base64
+        import json
         token = self._token_for(client)
         payload = token.split(".")[1]
         header = base64.urlsafe_b64encode(json.dumps({"alg": "none", "typ": "JWT"}).encode()).decode().rstrip("=")
@@ -245,6 +247,7 @@ class TestLoginTokens:
 
     def test_expired_token_is_rejected(self, client):
         from datetime import timedelta
+
         from backend.auth.security import create_access_token
         uid, _ = _register(client)
         token = create_access_token({"sub": uid}, expires_delta=timedelta(seconds=-5))
