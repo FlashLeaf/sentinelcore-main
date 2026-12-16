@@ -20,7 +20,7 @@ own pull request. Item numbers (#n) refer to the December 2026 repository audit.
 - [x] #8 (small part) Fix the `credit_card` keyword; real fix in Phase 2
 - [x] #23 Alembic migrations
 - [x] #29 Deprecated APIs replaced; full `ruff` rule set enabled
-- [ ] #32, #33 Docs cut down to what the code does; TEE labelled as simulated
+- [x] #32, #33 Docs cut down to what the code does; TEE labelled as simulated
 - [ ] Repository renamed to `sentinelcore` (owner, in GitHub settings), CV link updated
 
 Moved to later phases: #3 and #18-21 (Phase 2), #15 and #16 (Phase 3), #13 (Phase 4).

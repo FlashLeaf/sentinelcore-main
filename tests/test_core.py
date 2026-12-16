@@ -173,7 +173,7 @@ class TestTEE:
     def test_attestation_simulated(self):
         from backend.tee.attestation import TEEAttestationService
         report = TEEAttestationService("simulated").verify_attestation()
-        assert report.is_tee and report.mode == "simulated" and report.token.startswith("sim_")
+        assert not report.is_tee and report.mode == "simulated" and report.token.startswith("sim_")
 
     def test_deletion_proof(self):
         from backend.tee.attestation import TEEAttestationService
@@ -186,12 +186,13 @@ class TestTEE:
         from backend.tee.attestation import TEEAttestationService
         from backend.tee.enclave import EnclaveContext
         enclave = EnclaveContext(TEEAttestationService("simulated"))
-        assert enclave.verify_and_enter() is True
+        assert enclave.verify_and_enter() is False   # simulated: nothing to verify
 
     def test_status_summary(self):
         from backend.tee.attestation import TEEAttestationService
         s = TEEAttestationService("simulated").get_status_summary()
-        assert s["tee_active"] and s["mode"] == "simulated"
+        assert not s["tee_active"] and s["mode"] == "simulated"
+        assert s["all_claims_verified"] is False
 
 
 if __name__ == "__main__":

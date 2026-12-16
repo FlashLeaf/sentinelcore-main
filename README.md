@@ -1,40 +1,52 @@
-# 🛡️ SentinelCore
+# SentinelCore
 
-**Confidential AI Framework with Policy-Aware Memory**  
-*Built for Trusted Execution Environments (e.g., Azure Confidential VMs, AMD SEV-SNP)*
+A FastAPI gateway in front of an LLM that keeps a user's stored context encrypted,
+applies per-policy retention and PII rules, and writes every decision to a
+tamper-evident audit log.
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+It is the starting point for a **data-flow firewall for AI agents**: see
+[docs/ROADMAP.md](docs/ROADMAP.md) for the plan and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+for how the code fits together.
 
-## 📖 Overview
+## What it does today
 
-SentinelCore is a framework designed to solve the privacy-utility paradox in GenAI. It enables organizations to run LLM workloads on sensitive data while maintaining:
+- **Encrypted memory.** Stored context is encrypted with AES-256-GCM. The key is
+  required at startup and checked against the database, so a wrong key stops the
+  server instead of hiding data. Key rotation re-encrypts everything.
+- **Policies.** Named policies (`default`, `strict`, `open`) set how long memories are
+  kept, which PII types are redacted, and which keywords are blocked. Admins edit them
+  through the API; every change is validated and audited. Unknown policy names are refused.
+- **PII redaction.** Regex detection of emails, phones, SSNs, card numbers and IP
+  addresses (person names too if spaCy is installed), applied to model output and to
+  what is stored in the audit log.
+- **Retention.** Memories past their policy's TTL are never returned and are deleted
+  at startup and every 10 minutes.
+- **Hash-chained audit log.** Each entry's hash covers the previous one, so editing or
+  removing an entry is detected by `GET /audit/verify_chain`. Safe under concurrent writes.
+- **Accounts.** JWT login with bcrypt, login rate limit and account lockout, roles
+  (`user`, `admin`); admins are only created on the server.
 
-- **Confidentiality:** Data processing and inference happen inside a Trusted Execution Environment (TEE).
-- **Control:** Fine-grained policies (TTL, redaction rules) bound to individual memory objects.
-- **Transparency:** Complete, immutable, hash-chained audit trail of all AI decisions.
-- **Compliance:** Cryptographically verifiable "Right to be Forgotten".
+## Limitations, stated plainly
 
-## ✨ Key Features
+- **The TEE is simulated.** There is no hardware isolation. `GET /attestation` returns
+  `is_tee: false` and no verified claims in simulated mode; the Azure mode is a stub.
+- **Prompts reach the model unredacted.** Input PII is detected and logged, but only
+  the output is redacted. Fixing this is Phase 2 (#3).
+- **Keyword blocking is easy to bypass** (synonyms, encodings). Phase 2 replaces it with
+  data-flow labels and egress policy.
+- **"Forget me" deletes memories but not the user's audit entries.** Phase 3 (#15).
+- **The lockout counter is in memory**, so it is per process.
 
-- **🔒 TEE Simulation:** Simulated AMD SEV-SNP attestation reports (ready for Azure CVM integration).
-- **🛡️ Policy-Aware Memory:** Multiple named policies (`default`, `strict`, `open`) with dynamic TTLs and PII redaction rules.
-- **👁️ Enhanced PII Redaction:** Both input and output scanning using regex + spaCy NER fallback.
-- **🔗 Immutable Audit Logs:** Cryptographic hash-chaining for all request logs.
-- **📊 Interactive Dashboard:** Streamlit-based monitoring of data flow, attestation, and policies.
+## Getting started
 
-## 🚀 Getting Started
-
-### Prerequisites
-- Python 3.11+
-- `pip`
+Python 3.11 to 3.13.
 
 ### Installation
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/yourusername/sentinelcore.git
-   cd sentinelcore
+   git clone https://github.com/FlashLeaf/sentinelcore-main.git
+   cd sentinelcore-main
    ```
 
 2. **Install dependencies** (Python 3.11 to 3.13):
@@ -94,35 +106,29 @@ Sign-up through the API or dashboard always creates a regular user. Create admin
 python create_admin.py <user_id>
 ```
 
-### Running the Demo
+## Endpoints
 
-To test the full lifecycle (attestation, inference, memory, and forget-me):
-```bash
-python demo.py
-```
+| Method and path | Who | What |
+|---|---|---|
+| `POST /auth/register`, `POST /auth/token`, `GET /auth/me` | anyone / user | Sign up, log in, current user |
+| `POST /infer` | user | Policy check, model call, output redaction, audit |
+| `POST /store_memory`, `GET /get_memories/{user_id}` | owner or admin | Store and read encrypted memories |
+| `DELETE /sanitize_user/{user_id}` | owner or admin | Delete a user's memories; returns a SHA-256 deletion receipt |
+| `GET /policies` | anyone | Policy summary |
+| `GET /policies/rules`, `PUT /policies` | admin | Read and replace the rules (validated, audited) |
+| `GET /audit_logs`, `/audit/stats`, `/audit/verify_chain`, `/audit/export` | admin | Audit log |
+| `POST /crypto/rotate_key`, `POST /memory/cleanup` | admin | Key rotation, expire memories now |
+| `GET /health`, `GET /attestation` | anyone | Health, simulated attestation report |
 
-## 🔌 Core Endpoints
+Interactive docs: `http://localhost:8000/docs`.
 
-- `GET /attestation` - Get TEE verification report
-- `POST /infer` - Run confidential inference with input/output scanning
-- `POST /store_memory` - Save encrypted context with a policy tag
-- `GET /get_memories/{user_id}` - Retrieve decrypted memory stats
-- `DELETE /sanitize_user/{user_id}` - GDPR "Forget Me" returning a cryptographic deletion proof
-- `GET /audit_logs` - Retrieve hash-chained audit trail
-- `GET /audit/verify_chain` - Verify audit log integrity
-
-## 🧪 Testing
-
-SentinelCore's test suite (100 tests) covers core logic, the API, PII, policy, crypto, encryption-key handling, and security regressions. CI runs it on Python 3.11 and 3.13 with `ruff` and `pip-audit`.
+## Tests
 
 ```bash
-# Run all tests
-python -m pytest -v
+python -m pytest
+ruff check .
 ```
 
-## 🏗️ Architecture
-
-```
-Client → Policy Engine → TEE Enclave (RAG + LLM + Filter) → Hash-Chained Audit
-```
-All data at rest is encrypted with AES-256-GCM. Decryption only occurs inside the simulated TEE boundary after attestation is verified.
+163 tests, run by CI on Python 3.11 and 3.13 together with `ruff` and `pip-audit`.
+Most go through the HTTP API; key handling and restarts are tested in real
+subprocesses. A deprecation warning raised from `backend/` fails the run.
