@@ -123,9 +123,10 @@ class EnclaveContext:
 
 
 def execute_in_enclave(func: Callable) -> Callable:
-    """Decorator to mark a function as executing within the TEE enclave.
+    """Decorator for functions meant to run inside the TEE enclave.
 
-    Adds attestation check metadata to the function result.
+    Adds metadata to a dict result saying whether it really ran in a verified
+    TEE; in simulated mode it did not.
     """
     @wraps(func)
     def wrapper(*args, **kwargs):
@@ -135,8 +136,10 @@ def execute_in_enclave(func: Callable) -> Callable:
 
         # If result is a dict, add enclave metadata
         if isinstance(result, dict):
+            simulated = settings.tee_mode == "simulated"
             result["_enclave_metadata"] = {
-                "executed_in_tee": True,
+                "executed_in_tee": not simulated and enclave_context.is_verified(),
+                "simulated": simulated,
                 "function": func.__name__,
                 "execution_time_ms": round(elapsed * 1000, 2)
             }

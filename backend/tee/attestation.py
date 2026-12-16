@@ -72,7 +72,11 @@ class TEEAttestationService:
         return report
 
     def _verify_simulated(self) -> AttestationReport:
-        """Generate simulated attestation report for local development."""
+        """Report for local development with no hardware TEE.
+
+        Nothing is attested: is_tee is False and no claim is verified. The
+        claims show the shape a real Azure SEV-SNP report would have.
+        """
         report_id = str(uuid.uuid4())
         timestamp = utc_iso()
 
@@ -80,32 +84,32 @@ class TEEAttestationService:
             AttestationClaim(
                 name="x-ms-isolation-tee.x-ms-attestation-type",
                 value="sevsnpvm",
-                verified=True
+                verified=False
             ),
             AttestationClaim(
                 name="x-ms-isolation-tee.x-ms-compliance-status",
                 value="azure-compliant-cvm",
-                verified=True
+                verified=False
             ),
             AttestationClaim(
                 name="x-ms-isolation-tee.x-ms-sevsnpvm-is-debuggable",
                 value="false",
-                verified=True
+                verified=False
             ),
             AttestationClaim(
                 name="x-ms-isolation-tee.x-ms-sevsnpvm-vmpl",
                 value="0",
-                verified=True
+                verified=False
             ),
             AttestationClaim(
                 name="x-ms-ver",
                 value="1.0",
-                verified=True
+                verified=False
             ),
             AttestationClaim(
                 name="x-ms-runtime.sentinelcore-version",
                 value="1.0.0",
-                verified=True
+                verified=False
             ),
         ]
 
@@ -118,9 +122,9 @@ class TEEAttestationService:
         token = hashlib.sha256(token_payload.encode()).hexdigest()
 
         return AttestationReport(
-            is_tee=True,
+            is_tee=False,
             mode="simulated",
-            platform="AMD SEV-SNP (Simulated)",
+            platform="Simulated (no hardware TEE; nothing is attested)",
             timestamp=timestamp,
             report_id=report_id,
             claims=[asdict(c) for c in claims],
