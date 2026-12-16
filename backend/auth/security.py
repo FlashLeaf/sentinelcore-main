@@ -20,8 +20,15 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify plain password against hashed password."""
     # bcrypt expects bytes
     password_byte_enc = plain_password.encode('utf-8')
+    if len(password_byte_enc) > 72:
+        return False  # bcrypt rejects it; no stored password can be this long
     hashed_password_bytes = hashed_password.encode('utf-8')
     return bcrypt.checkpw(password_byte_enc, hashed_password_bytes)
+
+
+# Checked when the user does not exist, so a login for an unknown user takes as
+# long as one with a wrong password and does not reveal which user IDs exist.
+_DUMMY_HASH = bcrypt.hashpw(b"not-a-real-password", bcrypt.gensalt()).decode()
 
 
 def get_password_hash(password: str) -> str:

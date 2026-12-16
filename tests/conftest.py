@@ -79,6 +79,8 @@ def db_session():
 @pytest.fixture(autouse=True)
 def reset_rate_limits():
     """Each test starts with a fresh rate-limit budget (all tests share one client IP)."""
+    from backend.auth import lockout
     from backend.limiter import limiter
     limiter.reset()
+    lockout.reset()
     yield
