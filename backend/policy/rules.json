@@ -23,7 +23,7 @@
         "person_names": true,
         "ip_address": true
       },
-      "blocked_keywords": ["password", "social security", "credit_card", "bank account", "secret key"]
+      "blocked_keywords": ["password", "social security", "credit card", "bank account", "secret key"]
     },
     "open": {
       "ttl_hours": 168,
