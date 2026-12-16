@@ -469,7 +469,6 @@ elif page == "👤 User Management":
             if "error" not in memories:
                 st.metric("Total Memories", memories.get("total_memories", 0))
                 st.metric("Active", memories.get("active_memories", 0))
-                st.metric("Expired", memories.get("expired_memories", 0))
                 
                 if memories.get("memories"):
                     st.markdown("---")

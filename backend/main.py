@@ -32,6 +32,13 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
     print("🔑 Encryption key verified against the database")
+
+    # Expired memories: delete now, then every few minutes.
+    import asyncio
+    from backend.memory.cleanup import delete_expired_now, run_periodically
+    print(f"🧹 Deleted {delete_expired_now()} expired memories")
+    cleanup_task = asyncio.create_task(
+        run_periodically(settings.memory_cleanup_interval_minutes * 60))
     
     # TEE attestation check
     from backend.tee.enclave import enclave_context
@@ -41,6 +48,7 @@ async def lifespan(app: FastAPI):
     yield
     
     # Shutdown
+    cleanup_task.cancel()
     print("👋 Shutting down SentinelCore...")
 
 

@@ -110,29 +110,24 @@ async def store_memory(
 @router.get("/get_memories/{user_id}")
 async def get_memories(
     user_id: str,
-    include_expired: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     Retrieve decrypted memories for a user.
-    
-    Decryption happens inside the TEE boundary.
-    Expired memories are excluded by default (TTL enforcement).
+
+    Decryption happens inside the TEE boundary. Memories past their TTL are
+    deleted, never returned.
     """
     if current_user.role != "admin" and current_user.user_id != user_id:
         raise HTTPException(status_code=403, detail="Not authorized to access these memories")
         
-    memories = memory_store.get_memories(db, user_id, include_expired=include_expired)
-    
-    active_count = sum(1 for m in memories if not m["is_expired"])
-    expired_count = sum(1 for m in memories if m["is_expired"])
+    memories = memory_store.get_memories(db, user_id)
     
     return {
         "user_id": user_id,
         "total_memories": len(memories),
-        "active_memories": active_count,
-        "expired_memories": expired_count,
+        "active_memories": len(memories),
         "memories": memories
     }
 
@@ -191,8 +186,8 @@ async def cleanup_expired(
     db: Session = Depends(get_db)
 ):
     """
-    Cleanup expired memories (TTL enforcement). Admin only.
-    This would typically run as a background task.
+    Delete expired memories now (TTL enforcement). Admin only.
+    The server also does this at startup and on a schedule.
     """
     deleted_count = memory_store.cleanup_expired(db)
     return {

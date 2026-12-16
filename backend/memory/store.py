@@ -54,32 +54,26 @@ class MemoryStore:
         
         return memory
     
-    def get_memories(
-        self,
-        db: Session,
-        user_id: str,
-        include_expired: bool = False
-    ) -> List[dict]:
+    def get_memories(self, db: Session, user_id: str) -> List[dict]:
         """
-        Retrieve and decrypt user memories.
-        
-        Args:
-            db: Database session
-            user_id: User identifier
-            include_expired: Whether to include expired memories
-            
-        Returns:
-            List of decrypted memory dictionaries
+        Retrieve and decrypt a user's memories that are still within their TTL.
+
+        Expired memories are never returned, to anyone: they are deleted here,
+        so data past its retention period cannot be read even before the
+        scheduled cleanup runs.
         """
-        query = db.query(Memory).filter(Memory.user_id == user_id)
-        memories = query.all()
-        
+        memories = db.query(Memory).filter(Memory.user_id == user_id).all()
+
+        expired = [m for m in memories if m.is_expired()]
+        if expired:
+            for memory in expired:
+                db.delete(memory)
+            db.commit()
+
         decrypted_memories = []
         for memory in memories:
-            # Skip expired memories unless requested
-            if not include_expired and memory.is_expired():
+            if memory in expired:
                 continue
-            
             try:
                 decrypted_content = self.crypto.decrypt(memory.content_encrypted)
                 decrypted_memories.append({
@@ -89,13 +83,13 @@ class MemoryStore:
                     "created_at": memory.created_at,
                     "ttl_hours": memory.ttl_hours,
                     "policy_tag": memory.policy_tag,
-                    "is_expired": memory.is_expired()
+                    "is_expired": False
                 })
             except Exception as e:
                 # Log decryption error but continue
                 print(f"Error decrypting memory {memory.id}: {e}")
                 continue
-        
+
         return decrypted_memories
     
     def forget_user(self, db: Session, user_id: str) -> int:
