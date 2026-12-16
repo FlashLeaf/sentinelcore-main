@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     
     # Policy Configuration
     default_ttl_hours: int = 24
+    memory_cleanup_interval_minutes: int = 10
     enable_pii_redaction: bool = True
     policy_rules_path: str = "backend/policy/rules.json"
     
