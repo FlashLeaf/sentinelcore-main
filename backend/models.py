@@ -53,7 +53,9 @@ class AuditLog(Base):
     details = Column(Text, nullable=True)  # JSON string with full request/response details
     success = Column(Boolean, default=True)
     log_hash = Column(String(64), nullable=True)  # SHA-256 hash of this entry
-    prev_hash = Column(String(64), nullable=True)  # Hash of previous entry (chain)
+    # Hash of previous entry (chain). Unique: two entries pointing at the same
+    # predecessor would fork the chain, so the database refuses the second.
+    prev_hash = Column(String(64), nullable=True, unique=True)
 
 
 class User(Base):
