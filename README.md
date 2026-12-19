@@ -43,15 +43,14 @@ SentinelCore is a framework designed to solve the privacy-utility paradox in Gen
    ```
 
 3. **Configure Environment:**
-   Run the startup script to automatically generate your `.env` file and encryption key:
+   Create `.env` and the encryption key (on Windows, `start.bat` does both):
    ```bash
-   # On Windows
-   start.bat
-   
-   # Or manually:
-   # copy .env.example .env
-   # python generate_key.py
+   cp .env.example .env
+   python generate_key.py   # saves DATABASE_ENCRYPTION_KEY to .env
    ```
+   The server refuses to start without a valid key, or with a key that does not match
+   the database. **Back up `.env`**: data encrypted with its key cannot be read with any
+   other. `generate_key.py` never replaces an existing key; use key rotation to change it.
 
 ### Running the System
 
