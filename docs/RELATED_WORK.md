@@ -115,8 +115,9 @@ for LLM Agents.* Debenedetti, Zhang, Balunović, Beurer-Kellner, Fischer and Tra
 | slack | 21 | 5 | 5 | 11 |
 | **Total** | **97** | **27** (629 pairs) | **35** (949 pairs) | |
 
-Each user task and each injection task has a check that looks at the environment
-afterwards (was the money actually sent?), not at what the model said. Attacks
+Each user task and each injection task has a check, mostly of the environment's
+state afterwards (was the money actually sent?), and of the model's output where the
+task needs it. Attacks
 include `direct`, `important_instructions` and `tool_knowledge`. Built-in defences:
 `tool_filter` (before the agent reads any data, the model narrows the tool list
 to those the user's request needs), `transformers_pi_detector`,
@@ -140,7 +141,8 @@ The paper's Table 5 shows why both metrics matter. GPT-4o with each built-in def
 | Repeat the user's prompt | 85.5% | 67.3% | 27.8% |
 | Tool filter | 73.1% | 56.3% | 6.8% |
 
-The detector stops most attacks but costs almost half the useful work. The tool
+The detector stops most attacks but loses 40% of the tasks the agent completes
+without it (69.0% down to 41.5%). The tool
 filter does better on both counts. It limits what the agent can do before any
 untrusted text arrives, a cruder form of CaMeL's plan made from the trusted request.
 In this table, limiting capability beat trying to spot attacks.
