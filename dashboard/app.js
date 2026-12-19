@@ -136,14 +136,14 @@ function updateRequestsTable() {
         
         return `
             <tr>
-                <td>${timestamp}</td>
-                <td>${truncate(log.user_id, 20)}</td>
-                <td>${log.request_type}</td>
-                <td>${log.policy_applied || 'default'}</td>
+                <td>${escapeHtml(timestamp)}</td>
+                <td>${escapeHtml(truncate(log.user_id, 20))}</td>
+                <td>${escapeHtml(log.request_type)}</td>
+                <td>${escapeHtml(log.policy_applied || 'default')}</td>
                 <td>${redactionCount}</td>
                 <td>${statusBadge}</td>
                 <td>
-                    <button class="btn btn-secondary" onclick="showRequestDetail(${log.id})">
+                    <button class="btn btn-secondary" onclick="showRequestDetail(${Number(log.id)})">
                         <span class="btn-icon">👁️</span>
                         View
                     </button>
@@ -183,6 +183,8 @@ async function showRequestDetail(logId) {
     let violations = [];
     try {
         violations = log.policy_violations ? JSON.parse(log.policy_violations) : [];
+        // Stored as {"reason": "..."}; older entries may be a list.
+        if (!Array.isArray(violations)) violations = Object.values(violations);
     } catch (e) {
         violations = [];
     }
@@ -190,22 +192,22 @@ async function showRequestDetail(logId) {
     modalBody.innerHTML = `
         <div class="detail-card">
             <div class="detail-label">Timestamp</div>
-            <div class="detail-value">${new Date(log.timestamp).toLocaleString()}</div>
+            <div class="detail-value">${escapeHtml(new Date(log.timestamp).toLocaleString())}</div>
         </div>
         
         <div class="detail-card">
             <div class="detail-label">User ID</div>
-            <div class="detail-value">${log.user_id}</div>
+            <div class="detail-value">${escapeHtml(log.user_id)}</div>
         </div>
         
         <div class="detail-card">
             <div class="detail-label">Request Type</div>
-            <div class="detail-value">${log.request_type}</div>
+            <div class="detail-value">${escapeHtml(log.request_type)}</div>
         </div>
         
         <div class="detail-card">
             <div class="detail-label">Policy Applied</div>
-            <div class="detail-value">${log.policy_applied || 'default'}</div>
+            <div class="detail-value">${escapeHtml(log.policy_applied || 'default')}</div>
         </div>
         
         <div class="detail-card">
@@ -223,7 +225,7 @@ async function showRequestDetail(logId) {
                 <div class="detail-label">PII Redactions (${redactions.length})</div>
                 ${redactions.map(r => `
                     <div class="redaction-item">
-                        <span class="redaction-type">${r.type}</span>
+                        <span class="redaction-type">${escapeHtml(r.type)}</span>
                         <span class="redaction-arrow">→</span>
                         <span>${escapeHtml(r.type)} → ${escapeHtml(r.redacted)}</span>
                     </div>
@@ -236,7 +238,7 @@ async function showRequestDetail(logId) {
                 <div class="detail-label">Policy Violations</div>
                 ${violations.map(v => `
                     <div class="redaction-item">
-                        <span class="redaction-type" style="color: var(--accent-danger);">⚠️ ${v}</span>
+                        <span class="redaction-type" style="color: var(--accent-danger);">⚠️ ${escapeHtml(typeof v === 'string' ? v : JSON.stringify(v))}</span>
                     </div>
                 `).join('')}
             </div>
@@ -283,10 +285,15 @@ function truncate(str, maxLength) {
     return str.length > maxLength ? str.substring(0, maxLength) + '...' : str;
 }
 
+// Every value from the API goes through this before it is put into HTML:
+// user IDs, prompts and policy names are all attacker-controlled.
 function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    return String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 function showError(message) {
