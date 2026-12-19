@@ -22,6 +22,12 @@ os.environ["SENTINELCORE_ENV_FILE"] = _env_file
 os.environ.pop("DATABASE_ENCRYPTION_KEY", None)
 os.environ.pop("SECRET_KEY", None)
 os.environ.setdefault("TEE_MODE", "simulated")
+# Policy edits in tests go to a copy, never to the repository's rules.json.
+import shutil
+_rules_copy = os.path.join(_test_dir, "rules.json")
+shutil.copy(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                         "backend", "policy", "rules.json"), _rules_copy)
+os.environ["POLICY_RULES_PATH"] = _rules_copy
 
 
 @pytest.fixture(scope="session")
