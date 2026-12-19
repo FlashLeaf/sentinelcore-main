@@ -14,6 +14,15 @@ KEY_HELP = (
     "Keep it: data encrypted with a key cannot be read with any other."
 )
 
+SECRET_HELP = (
+    "SECRET_KEY must be a random secret of at least 32 characters; it signs login tokens. "
+    "Create one with `python generate_key.py`, which writes it to .env."
+)
+MIN_SECRET_LENGTH = 32
+# Values that are public (this repo's old default and the .env.example placeholder):
+# a token signed with one of them could be forged by anyone.
+KNOWN_SECRETS = {"dev-secret-key-CHANGE-IN-PRODUCTION", "your-secret-key-for-jwt-signing"}
+
 
 class Settings(BaseSettings):
     """Application configuration settings."""
@@ -39,7 +48,8 @@ class Settings(BaseSettings):
     policy_rules_path: str = "backend/policy/rules.json"
     
     # Security & Auth
-    secret_key: str = "dev-secret-key-CHANGE-IN-PRODUCTION"
+    # Required, no default: a default in the code would let anyone sign tokens.
+    secret_key: str
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24  # 1 day
     allowed_origins: str = "http://localhost:3000,http://localhost:8080,http://localhost:8501"
@@ -64,6 +74,13 @@ class Settings(BaseSettings):
             raise ValueError(KEY_HELP)
         return value
 
+    @field_validator("secret_key")
+    @classmethod
+    def _strong_secret_key(cls, value: str) -> str:
+        if value in KNOWN_SECRETS or len(value) < MIN_SECRET_LENGTH:
+            raise ValueError(SECRET_HELP)
+        return value
+
     @property
     def allowed_origins_list(self) -> list[str]:
         """Parse allowed_origins string into list."""
@@ -82,8 +99,13 @@ def _load_settings() -> Settings:
     try:
         return Settings()
     except ValidationError as e:
-        if any(err["loc"] == ("database_encryption_key",) for err in e.errors()):
-            sys.exit(f"SentinelCore cannot start: {KEY_HELP} (looked in {ENV_FILE})")
+        bad = {err["loc"] for err in e.errors()}
+        problems = [help_text for field, help_text in (
+            ("database_encryption_key", KEY_HELP), ("secret_key", SECRET_HELP))
+            if (field,) in bad]
+        if problems:
+            sys.exit("SentinelCore cannot start: " + " ".join(problems)
+                     + f" (looked in {ENV_FILE})")
         raise
 
 

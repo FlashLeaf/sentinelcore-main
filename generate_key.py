@@ -1,26 +1,45 @@
-"""Create the database encryption key and save it to .env.
+"""Create the keys SentinelCore needs and save them to .env.
 
 Run once when setting up: python generate_key.py
 
-It never replaces an existing key: data encrypted with that key would become
-unreadable. To change a key that is in use, use key rotation (POST /crypto/rotate_key).
+- DATABASE_ENCRYPTION_KEY encrypts stored memories. An existing valid key is
+  never replaced: data encrypted with it would become unreadable. To change a
+  key that is in use, use key rotation (POST /crypto/rotate_key).
+- SECRET_KEY signs login tokens. An existing strong secret is kept; a missing,
+  placeholder or too-short one is replaced (that only signs everyone out).
+
+Exits 1 if both keys were already valid and nothing was written.
 """
 import base64
 import binascii
 import os
+import secrets
 import sys
 
 from backend.env_file import ENV_FILE
 from backend.memory.crypto import MemoryCrypto
 
-KEY_VAR = "DATABASE_ENCRYPTION_KEY="
+# Kept in step with backend/config.py, which this script must not import: loading
+# settings would refuse to run before the keys exist.
+MIN_SECRET_LENGTH = 32
+KNOWN_SECRETS = {"dev-secret-key-CHANGE-IN-PRODUCTION", "your-secret-key-for-jwt-signing"}
 
 
-def _is_real_key(value: str) -> bool:
+def _is_real_db_key(value: str) -> bool:
     try:
         return len(base64.b64decode(value, validate=True)) == 32
     except (binascii.Error, ValueError):
         return False
+
+
+def _is_strong_secret(value: str) -> bool:
+    return value not in KNOWN_SECRETS and len(value) >= MIN_SECRET_LENGTH
+
+
+KEYS = [
+    ("DATABASE_ENCRYPTION_KEY", _is_real_db_key, MemoryCrypto.generate_key),
+    ("SECRET_KEY", _is_strong_secret, lambda: secrets.token_urlsafe(48)),
+]
 
 
 def main() -> int:
@@ -29,21 +48,28 @@ def main() -> int:
         with open(ENV_FILE) as f:
             lines = f.read().splitlines()
 
-    existing = [l[len(KEY_VAR):].strip() for l in lines if l.startswith(KEY_VAR)]
-    if any(_is_real_key(v) for v in existing):
-        print(f"{ENV_FILE} already has a DATABASE_ENCRYPTION_KEY. Not replacing it:\n"
-              "data encrypted with it would become unreadable. To change it, rotate it.",
-              file=sys.stderr)
+    written = []
+    for name, is_valid, generate in KEYS:
+        prefix = name + "="
+        existing = [l[len(prefix):].strip() for l in lines if l.startswith(prefix)]
+        if any(is_valid(v) for v in existing):
+            continue
+        lines = [l for l in lines if not l.startswith(prefix)]
+        lines.append(prefix + generate())
+        written.append(name)
+
+    if not written:
+        print(f"{ENV_FILE} already has a valid DATABASE_ENCRYPTION_KEY and SECRET_KEY. "
+              "Not replacing them: data encrypted with the key would become unreadable. "
+              "To change the encryption key, rotate it.", file=sys.stderr)
         return 1
 
-    lines = [l for l in lines if not l.startswith(KEY_VAR)]
-    lines.append(KEY_VAR + MemoryCrypto.generate_key())
     tmp_path = ENV_FILE + ".tmp"
     with open(tmp_path, "w") as f:
         f.write("\n".join(lines) + "\n")
     os.replace(tmp_path, ENV_FILE)
-    print(f"Saved a new DATABASE_ENCRYPTION_KEY to {ENV_FILE}.\n"
-          "Back this file up: without the key, stored data cannot be recovered.")
+    print(f"Saved a new {' and '.join(written)} to {ENV_FILE}.\n"
+          "Back this file up: without the encryption key, stored data cannot be recovered.")
     return 0
 
 

@@ -21,7 +21,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application code
 COPY backend/ ./backend/
-COPY .env.example .env
+# No .env in the image: keys are passed in at run time (docker run -e or --env-file,
+# or docker-compose). The server refuses to start without them.
 
 # Expose port
 EXPOSE 8000

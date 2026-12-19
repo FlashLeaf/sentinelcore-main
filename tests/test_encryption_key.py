@@ -44,6 +44,9 @@ CHILD = textwrap.dedent("""
 """)
 
 
+TEST_SECRET = base64.urlsafe_b64encode(os.urandom(48)).decode()
+
+
 def new_key():
     return base64.b64encode(os.urandom(32)).decode()
 
@@ -59,6 +62,7 @@ def start(deployment, env_text, steps):
     deployment["env"].write_text(env_text)
     env = {k: v for k, v in os.environ.items() if k != "DATABASE_ENCRYPTION_KEY"}
     env.update({
+        "SECRET_KEY": TEST_SECRET,  # these tests are about the encryption key only
         "SENTINELCORE_ENV_FILE": str(deployment["env"]),
         "DATABASE_URL": f"sqlite:///{deployment['db']}",
         "STEPS": json.dumps(steps),
@@ -122,7 +126,7 @@ def test_rotated_key_works_after_a_restart(deployment):
 
 
 def run_generate_key(env_file):
-    env = {k: v for k, v in os.environ.items() if k != "DATABASE_ENCRYPTION_KEY"}
+    env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_ENCRYPTION_KEY", "SECRET_KEY")}
     env.update({"SENTINELCORE_ENV_FILE": str(env_file), "PYTHONPATH": REPO_ROOT})
     return subprocess.run([sys.executable, os.path.join(REPO_ROOT, "generate_key.py")],
                           cwd=REPO_ROOT, env=env, capture_output=True, text=True, timeout=60)
@@ -146,15 +150,14 @@ class TestGenerateKey:
 
     def test_replaces_the_placeholder_and_keeps_other_settings(self, tmp_path):
         env_file = tmp_path / ".env"
-        env_file.write_text("SECRET_KEY=keep\nDATABASE_ENCRYPTION_KEY=your-32-byte-base64-encoded-key-here\n")
+        env_file.write_text("TEE_MODE=simulated\nDATABASE_ENCRYPTION_KEY=your-32-byte-base64-encoded-key-here\n")
         assert run_generate_key(env_file).returncode == 0
-        assert "SECRET_KEY=keep" in env_file.read_text()
+        assert "TEE_MODE=simulated" in env_file.read_text()
         assert len(base64.b64decode(key_in(env_file))) == 32
 
     def test_never_overwrites_an_existing_key(self, tmp_path):
         env_file = tmp_path / ".env"
         existing = new_key()
         env_file.write_text(f"DATABASE_ENCRYPTION_KEY={existing}\n")
-        proc = run_generate_key(env_file)
-        assert proc.returncode != 0
+        run_generate_key(env_file)   # may still add a SECRET_KEY
         assert key_in(env_file) == existing
