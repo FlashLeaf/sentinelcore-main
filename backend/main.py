@@ -26,10 +26,18 @@ async def lifespan(app: FastAPI):
 
     # Refuse to run with a key that cannot read this database.
     from backend.database import SessionLocal
-    from backend.memory.key_check import verify_key_matches_database
+    from backend.memory.key_check import settle_pending_key, verify_key_matches_database
     from backend.memory.store import memory_store
     db = SessionLocal()
     try:
+        pending = settings.database_encryption_key_pending
+        if pending:
+            # A key rotation stopped part-way: keep whichever key the data uses.
+            before = settings.database_encryption_key
+            memory_store.use_key(settle_pending_key(db, settings.env_file_path, before, pending))
+            settings.database_encryption_key_pending = None
+            print("🔑 Finished an interrupted key rotation" if settings.database_encryption_key != before
+                  else "🔑 Dropped the new key of a key rotation that never committed")
         verify_key_matches_database(db, memory_store.crypto)
     finally:
         db.close()

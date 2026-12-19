@@ -27,6 +27,11 @@ CHILD = textwrap.dedent("""
         def login(uid, pw):
             r = c.post("/auth/token", data={"username": uid, "password": pw})
             return {"Authorization": "Bearer " + r.json()["access_token"]}
+        def admin():
+            from backend.auth.bootstrap import create_admin
+            from backend.database import SessionLocal
+            db = SessionLocal(); create_admin(db, "ops", "pw-123456"); db.close()
+            return login("ops", "pw-123456")
         for step in steps:
             if step == "store":
                 c.post("/auth/register", json={"user_id": "alice", "password": "pw-123456"})
@@ -36,10 +41,32 @@ CHILD = textwrap.dedent("""
                 r = c.get("/get_memories/alice", headers=login("alice", "pw-123456"))
                 out["memories"] = [m["content"] for m in r.json()["memories"]]
             elif step == "rotate":
-                from backend.auth.bootstrap import create_admin
-                from backend.database import SessionLocal
-                db = SessionLocal(); create_admin(db, "ops", "pw-123456"); db.close()
-                out["rotate"] = c.post("/crypto/rotate_key", headers=login("ops", "pw-123456")).status_code
+                out["rotate"] = c.post("/crypto/rotate_key", headers=admin()).status_code
+            elif step in ("rotate_and_die_before_commit", "rotate_and_die_after_commit"):
+                # Kill the process at the rotation's database commit, as a power
+                # cut or an out-of-memory kill would: no cleanup code runs.
+                from sqlalchemy.orm import Session
+                headers, real_commit = admin(), Session.commit
+                def commit(self):
+                    if step == "rotate_and_die_after_commit":
+                        real_commit(self)
+                    os._exit(3)
+                Session.commit = commit
+                c.post("/crypto/rotate_key", headers=headers)
+            elif step == "rotate_but_disk_fills_after_commit":
+                # Every file write fails from the moment the commit is done.
+                from sqlalchemy.orm import Session
+                headers, real_commit, real_replace = admin(), Session.commit, os.replace
+                committed = []
+                def commit(self):
+                    real_commit(self); committed.append(True)
+                def replace(src, dst):
+                    if committed:
+                        raise OSError(28, "No space left on device")
+                    real_replace(src, dst)
+                Session.commit, os.replace = commit, replace
+                out["rotate"] = c.post("/crypto/rotate_key", headers=headers).status_code
+                Session.commit, os.replace = real_commit, real_replace
     print("RESULT " + json.dumps(out))
 """)
 
@@ -103,6 +130,14 @@ def test_startup_fails_with_an_invalid_key(deployment, bad_key):
     assert "DATABASE_ENCRYPTION_KEY" in proc.stderr
 
 
+def test_startup_fails_with_an_invalid_pending_key(deployment):
+    env_text = f"DATABASE_ENCRYPTION_KEY={new_key()}\nDATABASE_ENCRYPTION_KEY_PENDING=not-a-key\n"
+    proc, out = start(deployment, env_text, ["read"])
+    assert proc.returncode != 0
+    assert out is None
+    assert "DATABASE_ENCRYPTION_KEY_PENDING is not a valid key" in proc.stderr
+
+
 def test_startup_fails_when_the_key_does_not_match_the_database(deployment):
     proc, _ = start(deployment, f"DATABASE_ENCRYPTION_KEY={new_key()}\n", ["store"])
     assert proc.returncode == 0, proc.stderr
@@ -121,6 +156,51 @@ def test_rotated_key_works_after_a_restart(deployment):
     # Restart with the .env exactly as rotation left it.
     rotated_env = deployment["env"].read_text()
     proc, out = start(deployment, rotated_env, ["read"])
+    assert proc.returncode == 0, proc.stderr
+    assert out["memories"] == ["kept across restarts"]
+
+
+def restart_with_env_as_left(deployment):
+    """Start again with the .env file exactly as the last process left it."""
+    return start(deployment, deployment["env"].read_text(), ["read"])
+
+
+def test_dying_right_after_the_rotation_commit_keeps_the_data_readable(deployment):
+    # The data is now encrypted with the new key, so the new key must be on disk.
+    original = new_key()
+    proc, _ = start(deployment, f"DATABASE_ENCRYPTION_KEY={original}\n",
+                    ["store", "rotate_and_die_after_commit"])
+    assert proc.returncode == 3, proc.stderr   # it died at the commit
+
+    proc, out = restart_with_env_as_left(deployment)
+    assert proc.returncode == 0, proc.stderr
+    assert out["memories"] == ["kept across restarts"]
+    assert key_in(deployment["env"]) != original
+    assert "PENDING" not in deployment["env"].read_text()
+
+
+def test_dying_right_before_the_rotation_commit_keeps_the_old_key(deployment):
+    # The data is still encrypted with the old key, so .env must keep the old key.
+    original = new_key()
+    proc, _ = start(deployment, f"DATABASE_ENCRYPTION_KEY={original}\n",
+                    ["store", "rotate_and_die_before_commit"])
+    assert proc.returncode == 3, proc.stderr
+
+    proc, out = restart_with_env_as_left(deployment)
+    assert proc.returncode == 0, proc.stderr
+    assert out["memories"] == ["kept across restarts"]
+    assert key_in(deployment["env"]) == original
+    assert "PENDING" not in deployment["env"].read_text()
+
+
+def test_a_rotation_after_an_unfinished_one_keeps_the_data_readable(deployment):
+    # The first rotation commits but cannot finish updating .env (full disk). The
+    # second dies before its commit, so the data needs the first rotation's key.
+    proc, _ = start(deployment, f"DATABASE_ENCRYPTION_KEY={new_key()}\n",
+                    ["store", "rotate_but_disk_fills_after_commit", "rotate_and_die_before_commit"])
+    assert proc.returncode == 3, proc.stderr
+
+    proc, out = restart_with_env_as_left(deployment)
     assert proc.returncode == 0, proc.stderr
     assert out["memories"] == ["kept across restarts"]
 

@@ -1,4 +1,5 @@
 """Regression tests for security bugs found in review, exercised through the HTTP API."""
+import errno
 import os
 import sys
 import uuid
@@ -131,6 +132,141 @@ class TestKeyRotationKeepsDataReadable:
         text = env_file.read_text()
         assert "SECRET_KEY=keep-me" in text
         assert f"DATABASE_ENCRYPTION_KEY={settings.database_encryption_key}" in text
+        assert "PENDING" not in text
+
+    def test_a_failed_env_write_changes_nothing(self, client, admin_headers, env_file, monkeypatch):
+        from backend.config import settings
+        uid, h = _user_with_memory(client, "kept on a full disk")
+        key_before = settings.database_encryption_key
+
+        with monkeypatch.context() as m:
+            m.setattr(os, "replace", _disk_full)
+            r = _client_reporting_errors().post("/crypto/rotate_key", headers=admin_headers)
+
+        assert r.status_code == 500
+        assert _database_opens_with(key_before)
+        assert settings.database_encryption_key == key_before
+        assert env_file.read_text() == "SECRET_KEY=keep-me\n"
+        assert os.listdir(env_file.parent) == [".env"]   # no temporary copy of the keys left
+        assert "nothing was changed" in r.json()["detail"]
+        assert _memories(client, uid, h) == ["kept on a full disk"]
+
+    def test_a_failed_env_write_after_the_commit_keeps_the_data_readable(
+            self, client, admin_headers, env_file, monkeypatch):
+        from sqlalchemy.orm import Session
+
+        from backend.config import settings
+        uid, h = _user_with_memory(client, "kept after the commit")
+
+        # The disk fills up the moment the database commit is done.
+        committed = []
+        real_commit, real_replace = Session.commit, os.replace
+
+        def commit(session):
+            real_commit(session)
+            committed.append(True)
+
+        def replace(src, dst):
+            if committed:
+                _disk_full()
+            real_replace(src, dst)
+
+        with monkeypatch.context() as m:
+            m.setattr(Session, "commit", commit)
+            m.setattr(os, "replace", replace)
+            r = _client_reporting_errors().post("/crypto/rotate_key", headers=admin_headers)
+
+        assert r.status_code == 200
+        assert "warning" in r.json()
+        # The running server reads the data, and the key it needs is saved in .env.
+        assert _memories(client, uid, h) == ["kept after the commit"]
+        assert _database_opens_with(settings.database_encryption_key)
+        assert settings.database_encryption_key in env_file.read_text()
+
+    def test_a_failed_commit_changes_nothing(self, client, admin_headers, env_file, monkeypatch):
+        from sqlalchemy.orm import Session
+
+        from backend.config import settings
+        uid, h = _user_with_memory(client, "kept when the commit fails")
+        key_before = settings.database_encryption_key
+
+        def commit(session):
+            raise RuntimeError("database is locked")
+
+        with monkeypatch.context() as m:
+            m.setattr(Session, "commit", commit)
+            r = _client_reporting_errors().post("/crypto/rotate_key", headers=admin_headers)
+
+        assert r.status_code == 500
+        assert "nothing was changed" in r.json()["detail"]
+        assert _database_opens_with(key_before)
+        assert settings.database_encryption_key == key_before
+        assert "PENDING" not in env_file.read_text()
+        assert _memories(client, uid, h) == ["kept when the commit fails"]
+
+    def test_a_commit_that_saves_but_reports_an_error_keeps_the_data_readable(
+            self, client, admin_headers, env_file, monkeypatch):
+        # A network database can commit and then lose the connection before it
+        # confirms, so the commit raises although the data was saved.
+        from sqlalchemy.orm import Session
+
+        from backend.config import settings
+        uid, h = _user_with_memory(client, "kept when the commit is unconfirmed")
+        key_before = settings.database_encryption_key
+        real_commit = Session.commit
+
+        def commit(session):
+            real_commit(session)
+            raise RuntimeError("connection lost")
+
+        with monkeypatch.context() as m:
+            m.setattr(Session, "commit", commit)
+            r = _client_reporting_errors().post("/crypto/rotate_key", headers=admin_headers)
+
+        assert r.status_code == 200
+        assert settings.database_encryption_key != key_before
+        assert _database_opens_with(settings.database_encryption_key)
+        text = env_file.read_text()
+        assert f"DATABASE_ENCRYPTION_KEY={settings.database_encryption_key}" in text
+        assert "PENDING" not in text
+        assert _memories(client, uid, h) == ["kept when the commit is unconfirmed"]
+
+
+def _user_with_memory(client, content):
+    uid, _ = _register(client)
+    h = _login(client, uid)
+    client.post("/store_memory", json={"content": content}, headers=h)
+    return uid, h
+
+
+def _memories(client, uid, headers):
+    return [m["content"] for m in client.get(f"/get_memories/{uid}", headers=headers).json()["memories"]]
+
+
+def _disk_full(*args, **kwargs):
+    raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def _client_reporting_errors():
+    """A client that turns an unhandled server error into a 500 response."""
+    from fastapi.testclient import TestClient
+
+    from backend.main import app
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def _database_opens_with(key):
+    from backend.database import SessionLocal
+    from backend.memory.crypto import MemoryCrypto
+    from backend.memory.key_check import KeyMismatchError, verify_key_matches_database
+    db = SessionLocal()
+    try:
+        verify_key_matches_database(db, MemoryCrypto(key))
+        return True
+    except KeyMismatchError:
+        return False
+    finally:
+        db.close()
 
 
 def test_rotation_refuses_without_env_file(client, admin_headers, tmp_path, monkeypatch):

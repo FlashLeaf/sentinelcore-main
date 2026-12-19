@@ -7,8 +7,10 @@ from sqlalchemy.orm import Session
 from backend.auth.security import get_current_admin_user
 from backend.config import settings
 from backend.database import get_db
+from backend.env_file import update_env_file
 from backend.memory.crypto import MemoryCrypto
-from backend.memory.key_check import set_key_check
+from backend.memory.key_check import KEY_NAME, PENDING_KEY_NAME, set_key_check, settle_pending_key
+from backend.memory.store import memory_store
 from backend.models import Memory, User
 
 router = APIRouter(prefix="/crypto", tags=["crypto"])
@@ -23,11 +25,16 @@ async def rotate_key(
 
     1. Decrypt every memory with the old key. If any record fails, stop:
        nothing has changed yet.
-    2. Re-encrypt every memory with a new key and commit.
-    3. Persist the new key to the .env file (atomic replace), then switch
-       the running process over to it.
+    2. Save the new key in .env as DATABASE_ENCRYPTION_KEY_PENDING, next to the
+       old key, before any data needs it.
+    3. Re-encrypt every memory with the new key and commit, then switch the
+       running process over to it.
+    4. Make the new key DATABASE_ENCRYPTION_KEY in .env.
 
-    The new key is never returned to the caller.
+    Each .env write replaces the file in one step and is flushed to disk before
+    the next step starts. If the process stops between steps 2 and 4, the next
+    start keeps whichever key the data uses (settle_pending_key). The new key is
+    never returned to the caller.
     """
     env_path = settings.env_file_path
     if not os.path.exists(env_path):
@@ -43,7 +50,8 @@ async def rotate_key(
                    ".env on restart; the rotated key would be lost. Move the key into .env first."
         )
 
-    old_crypto = MemoryCrypto(settings.database_encryption_key)
+    old_key = settings.database_encryption_key
+    old_crypto = MemoryCrypto(old_key)
     memories = db.query(Memory).all()
 
     plaintexts = {}
@@ -59,35 +67,51 @@ async def rotate_key(
     new_key = MemoryCrypto.generate_key()
     new_crypto = MemoryCrypto(new_key)
     try:
+        # Writing the old key too keeps .env right even if an earlier rotation
+        # never finished updating it.
+        update_env_file(env_path, {KEY_NAME: old_key, PENDING_KEY_NAME: new_key})
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Key rotation failed, nothing was changed: cannot save the new key to .env: {e}"
+        ) from e
+
+    try:
         for mem in memories:
             mem.content_encrypted, _ = new_crypto.encrypt(plaintexts[mem.id])
         set_key_check(db, new_crypto)
         db.commit()
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Key rotation failed, nothing was changed: {e}") from e
+        # A commit that reports an error has usually not reached the database
+        # (with a network database it may have), so ask the data which key it uses.
+        try:
+            key_in_use = settle_pending_key(db, env_path, old_key, new_key)
+        except Exception:
+            raise HTTPException(
+                status_code=500,
+                detail="Key rotation failed, and which key the database now uses could not be "
+                       "checked. Restart SentinelCore before using it: at startup it keeps "
+                       "whichever key the data uses."
+            ) from e
+        if key_in_use == old_key:
+            raise HTTPException(
+                status_code=500, detail=f"Key rotation failed, nothing was changed: {e}"
+            ) from e
 
-    _write_key_to_env(env_path, new_key)
+    memory_store.use_key(new_key)
 
-    settings.database_encryption_key = new_key
-    from backend.memory.store import memory_store
-    memory_store.crypto = new_crypto
-
-    return {
+    result = {
         "status": "success",
         "message": "Key rotated successfully",
         "memories_reencrypted": len(memories)
     }
-
-
-def _write_key_to_env(env_path: str, new_key: str) -> None:
-    """Replace DATABASE_ENCRYPTION_KEY in the .env file atomically."""
-    with open(env_path) as f:
-        lines = [line for line in f.readlines() if not line.startswith("DATABASE_ENCRYPTION_KEY=")]
-    if lines and not lines[-1].endswith("\n"):
-        lines[-1] += "\n"
-    lines.append(f"DATABASE_ENCRYPTION_KEY={new_key}\n")
-    tmp_path = env_path + ".tmp"
-    with open(tmp_path, "w") as f:
-        f.writelines(lines)
-    os.replace(tmp_path, env_path)
+    try:
+        update_env_file(env_path, {KEY_NAME: new_key, PENDING_KEY_NAME: None})
+    except Exception as e:
+        result["warning"] = (
+            f"The data now uses the new key, which is saved in .env as {PENDING_KEY_NAME}, "
+            f"but making it {KEY_NAME} failed: {e}. The next start finishes this. "
+            "Until then, do not edit those lines in .env."
+        )
+    return result

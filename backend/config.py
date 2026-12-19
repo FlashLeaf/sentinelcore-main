@@ -13,6 +13,11 @@ KEY_HELP = (
     "Keep it: data encrypted with a key cannot be read with any other."
 )
 
+PENDING_KEY_HELP = (
+    "DATABASE_ENCRYPTION_KEY_PENDING is not a valid key. Key rotation writes it and "
+    "nothing else should; restore .env from a backup."
+)
+
 SECRET_HELP = (
     "SECRET_KEY must be a random secret of at least 32 characters; it signs login tokens. "
     "Create one with `python generate_key.py`, which writes it to .env."
@@ -31,6 +36,9 @@ class Settings(BaseSettings):
     # Required. There is deliberately no default: a key generated at startup
     # would differ on every restart and make earlier data unreadable.
     database_encryption_key: str
+    # Set only while a key rotation is under way: the new key, saved before the
+    # data needs it (see backend/api/crypto.py).
+    database_encryption_key_pending: str | None = None
 
     # Azure Configuration
     azure_tenant_id: str | None = None
@@ -63,9 +71,11 @@ class Settings(BaseSettings):
     # Dashboard
     dashboard_port: int = 8501
 
-    @field_validator("database_encryption_key")
+    @field_validator("database_encryption_key", "database_encryption_key_pending")
     @classmethod
-    def _valid_encryption_key(cls, value: str) -> str:
+    def _valid_encryption_key(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
         try:
             raw = base64.b64decode(value, validate=True)
         except (binascii.Error, ValueError):
@@ -99,7 +109,9 @@ def _load_settings() -> Settings:
     except ValidationError as e:
         bad = {err["loc"] for err in e.errors()}
         problems = [help_text for field, help_text in (
-            ("database_encryption_key", KEY_HELP), ("secret_key", SECRET_HELP))
+            ("database_encryption_key", KEY_HELP),
+            ("database_encryption_key_pending", PENDING_KEY_HELP),
+            ("secret_key", SECRET_HELP))
             if (field,) in bad]
         if problems:
             sys.exit("SentinelCore cannot start: " + " ".join(problems)

@@ -126,8 +126,8 @@ numbers and Wilson intervals:
 
 After each milestone, read the matching part of this repository and note one thing it
 does better than yours and one thing yours does better. Some of yours should be
-better: milestone 4 fixes a gap SentinelCore still has (chapter 6), and milestone 6
-adds the anchor SentinelCore plans for Phase 4.
+better: milestone 4 ties each ciphertext to its owner, which SentinelCore does not do
+yet (chapter 6), and milestone 6 adds the anchor SentinelCore plans for Phase 4.
 
 ## Going further
 

@@ -13,6 +13,11 @@ class MemoryStore:
     def __init__(self):
         self.crypto = MemoryCrypto(settings.database_encryption_key)
 
+    def use_key(self, key: str) -> None:
+        """Encrypt and decrypt with `key` from now on (after a key rotation)."""
+        settings.database_encryption_key = key
+        self.crypto = MemoryCrypto(key)
+
     def store_memory(
         self,
         db: Session,
