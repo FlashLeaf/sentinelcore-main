@@ -29,9 +29,16 @@ Out of scope: #14 (real TEE), #17 (HTML dashboard, to be removed), #35 (RAG).
 ## Phase 1: foundation and baseline (weeks 1-3)
 
 - [x] Threat model (assets, entry points, exfiltration channels; MITRE ATLAS and STRIDE): [THREAT_MODEL.md](THREAT_MODEL.md)
+- [x] Learning guide for newcomers: [learn/](learn/README.md). Each phase updates the chapters it changes.
 - [ ] Related work note: CaMeL, FIDES, AgentDojo, MCPTox
 - [ ] Pass-through OpenAI-compatible gateway (`OPENAI_BASE_URL`), all tool calls and results in the audit log
 - [ ] AgentDojo baseline with no defence: attack success rate and task completion rate
+
+Found while writing the learning guide:
+
+- [ ] Key rotation loses every memory if writing `.env` fails after the database commit; save the new key before the data depends on it ([chapter 6](learn/06-encryption-and-keys.md#known-gaps))
+- [ ] The `alembic` command fails with `No module named 'backend'`; add `prepend_sys_path = .` to `alembic.ini`
+- [ ] The `/infer` docstring and `demo.py` step titles still say processing happens inside a TEE
 
 ## Phase 2: data-flow labels and egress policy (weeks 4-6)
 

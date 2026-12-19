@@ -9,6 +9,10 @@ It is the starting point for a **data-flow firewall for AI agents**: see
 for how the code fits together. What it defends against, and what it does not yet,
 is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
+New to this? [docs/learn/](docs/learn/README.md) is a step-by-step guide to every
+idea the project uses, from HTTP to attacks on AI agents, with exercises to build
+your own version.
+
 ## What it does today
 
 - **Encrypted memory.** Stored context is encrypted with AES-256-GCM. The key is
