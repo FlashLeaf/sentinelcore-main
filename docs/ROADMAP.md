@@ -42,7 +42,7 @@ Found while writing the learning guide:
 
 Found while fixing key rotation:
 
-- [ ] Rewriting `.env` (key rotation, `generate_key.py`) resets its permissions to the default, usually readable by every user on the host; keep the file's mode ([chapter 6](learn/06-encryption-and-keys.md#known-gaps))
+- [x] Rewriting `.env` (key rotation, `generate_key.py`) resets its permissions to the default, usually readable by every user on the host; keep the file's mode ([chapter 6](learn/06-encryption-and-keys.md#what-went-wrong-and-the-fix))
 
 ## Phase 2: data-flow labels and egress policy (weeks 4-6)
 

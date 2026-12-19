@@ -79,7 +79,8 @@ Python 3.11 to 3.13.
    match the database, or without a `SECRET_KEY` of at least 32 random characters (it
    signs login tokens; there is no built-in default). **Back up `.env`**: data encrypted
    with its key cannot be read with any other. `generate_key.py` never replaces an
-   existing encryption key; use key rotation to change it.
+   existing encryption key (use key rotation to change it), and on Linux and macOS it
+   makes `.env` readable only by you.
 
    With Docker, the image contains no `.env`. Pass the keys at run time, for example
    `docker compose --env-file .env up`, which fills `DATABASE_ENCRYPTION_KEY` and

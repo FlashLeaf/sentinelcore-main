@@ -49,7 +49,7 @@ Questions to ask of any encrypted system:
 | Question | Answer here today |
 |---|---|
 | Where is the key? | `DATABASE_ENCRYPTION_KEY` in `.env`, next to the app |
-| Who can read it? | Anyone who can read that file or the process memory |
+| Who can read it? | Whoever can read that file (only its owner, once `generate_key.py` has run) or the process memory |
 | What if it is lost? | Every memory is gone for good |
 | What if it is wrong? | The server refuses to start (key check) |
 | How is it changed? | `POST /crypto/rotate_key`, admin only |
@@ -103,8 +103,8 @@ combined = nonce + ciphertext
 
 The stored bytes are `nonce (12) ‖ ciphertext ‖ tag (16)`; the library appends the
 tag. The `None` is the associated data. `generate_key()` returns 32 random bytes,
-base64-encoded; `generate_key.py` writes one to `.env` and never replaces an
-existing key.
+base64-encoded; `generate_key.py` writes one to `.env`, never replaces an
+existing key, and leaves the file readable only by its owner.
 
 **The key check** (`backend/memory/key_check.py`). The database holds one row with
 the text `sentinelcore-key-check-v1` encrypted under the current key. At startup,
@@ -128,7 +128,9 @@ only show up later as missing data.
 Every `.env` change goes through `update_env_file` (`backend/env_file.py`): write
 a temporary file, `fsync` it, `os.replace` it over the old one, then `fsync` the
 directory so the rename itself is on disk. The file is never half-written, and
-each step is on disk before the next one starts.
+each step is on disk before the next one starts. The temporary file starts out
+readable only by its owner and takes the old file's permissions before any key
+goes into it.
 
 **Recovery** (`settle_pending_key` in `backend/memory/key_check.py`). If the
 process stops between steps 3 and 5, `.env` holds both keys. At the next start
@@ -195,6 +197,13 @@ and start the server. It refuses and explains why. Restore `.env.bak`.
    before and just after the commit, then restarts it. `tests/test_security.py`
    makes the `.env` write fail before and after the commit, and makes the commit
    fail, or succeed and still report an error.
+5. **Rewriting `.env` loosened its permissions.** Rotation and `generate_key.py`
+   wrote the new file with default permissions, usually readable by every user on
+   the host, even when `.env` had been made readable only by its owner
+   (`chmod 600`). Fix: the new file keeps the old one's permissions, and
+   `generate_key.py` makes `.env` readable only by its owner, so the usual setup
+   (`cp .env.example .env` gives a file everyone can read) ends up private too.
+   Tests check the permissions after rotation and after `generate_key.py`.
 
 ## Known gaps
 
@@ -206,11 +215,6 @@ These are real weaknesses in the current code. Each is a good exercise.
    without error. Passing the user ID as associated data would stop that.
 3. **The key sits next to the data.** Whoever can read `.env` and the database
    can read every memory. Phase 3 moves the master key into KMS.
-4. **Rewriting `.env` loosens its permissions.** Rotation and `generate_key.py`
-   write the new file with default permissions, usually readable by every user
-   on the host, even if `.env` was readable only by its owner (`chmod 600`).
-   Copying the old file's mode onto the temporary file before the rename would
-   fix it.
 
 ## Build it yourself
 
@@ -255,7 +259,9 @@ Then:
    `rotate_key`. Which key is in `.env`, and which key encrypted the data?
 5. Step 3 also writes the current key to `.env`. When is that not already the
    key in `.env`, and what would be lost without it?
-6. How does envelope encryption make rotation cheaper?
+6. Why does the temporary `.env` start out readable only by its owner, instead of
+   getting its final permissions after the keys are written?
+7. How does envelope encryption make rotation cheaper?
 
 ## Go deeper
 

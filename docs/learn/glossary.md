@@ -32,6 +32,7 @@ The number after each entry is the chapter that explains it.
 | **Exfiltration** | Getting data out to an attacker. (10) |
 | **Fail closed** | When unsure, refuse. For example, an unknown policy name is an error, not "use the default". (1, 7) |
 | **FIDES** | A research planner that labels tool results with confidentiality and integrity lattices and checks policies at tool calls. (11) |
+| **File permissions** | On Linux and macOS, who may read and write a file: one digit each for the owner, the group and everyone else. `600` lets only the owner read and write it. (6) |
 | **fsync** | A system call that waits until a file's recent writes are on the disk itself, not only in memory, so a power cut cannot undo them. (6) |
 | **Hash** | A fixed-size fingerprint of data; any change to the data changes it. (8) |
 | **Hash chain** | Log entries where each hash covers the previous entry's hash, so edits break the chain. (8) |

@@ -36,8 +36,9 @@ cp .env.example .env
 python generate_key.py
 ```
 
-`generate_key.py` writes random values for both into `.env`. It never replaces a
-valid encryption key, because that would make existing data unreadable. Back up
+`generate_key.py` writes random values for both into `.env`, and on Linux and macOS
+makes the file readable only by you. It never replaces a valid encryption key,
+because that would make existing data unreadable. Back up
 `.env` somewhere safe and never commit it to git (`.gitignore` already excludes it).
 
 On Windows, `start.bat` does the copy and the key generation for you.
