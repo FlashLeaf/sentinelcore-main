@@ -39,6 +39,10 @@ CaMeL, FIDES, AgentDojo and MCPTox in [docs/RELATED_WORK.md](docs/RELATED_WORK.m
 - **"Forget me" deletes memories but not the user's audit entries.** Phase 3 (#15).
 - **The lockout counter is in memory**, so it is per process.
 
+New to this? [docs/learn/](docs/learn/README.md) is a step-by-step guide to every
+idea the project uses, from HTTP to attacks on AI agents, with exercises to build
+your own version.
+
 ## Getting started
 
 Python 3.11 to 3.13.
