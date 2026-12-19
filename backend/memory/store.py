@@ -1,18 +1,18 @@
 """Encrypted memory storage with TTL and policy binding."""
+
 from sqlalchemy.orm import Session
-from backend.models import Memory
-from backend.memory.crypto import MemoryCrypto
+
 from backend.config import settings
-from datetime import datetime
-from typing import List, Optional
+from backend.memory.crypto import MemoryCrypto
+from backend.models import Memory
 
 
 class MemoryStore:
     """Encrypted memory storage with TTL and policy binding."""
-    
+
     def __init__(self):
         self.crypto = MemoryCrypto(settings.database_encryption_key)
-    
+
     def store_memory(
         self,
         db: Session,
@@ -24,7 +24,7 @@ class MemoryStore:
     ) -> Memory:
         """
         Store encrypted memory entry.
-        
+
         Args:
             db: Database session
             user_id: User identifier
@@ -32,13 +32,13 @@ class MemoryStore:
             ttl_hours: Time-to-live in hours
             policy_tag: Policy identifier
             data_type: Type of data (conversation, document, context)
-            
+
         Returns:
             Created Memory object
         """
         # Encrypt content
         encrypted_content, _ = self.crypto.encrypt(content)
-        
+
         # Create memory entry
         memory = Memory(
             user_id=user_id,
@@ -47,14 +47,14 @@ class MemoryStore:
             ttl_hours=ttl_hours,
             policy_tag=policy_tag
         )
-        
+
         db.add(memory)
         db.commit()
         db.refresh(memory)
-        
+
         return memory
-    
-    def get_memories(self, db: Session, user_id: str) -> List[dict]:
+
+    def get_memories(self, db: Session, user_id: str) -> list[dict]:
         """
         Retrieve and decrypt a user's memories that are still within their TTL.
 
@@ -91,40 +91,40 @@ class MemoryStore:
                 continue
 
         return decrypted_memories
-    
+
     def forget_user(self, db: Session, user_id: str) -> int:
         """
         Delete all memories for a user (implements "forget me").
-        
+
         Args:
             db: Database session
             user_id: User identifier
-            
+
         Returns:
             Number of memories deleted
         """
         count = db.query(Memory).filter(Memory.user_id == user_id).delete()
         db.commit()
         return count
-    
+
     def cleanup_expired(self, db: Session) -> int:
         """
         Remove expired memories (TTL enforcement).
-        
+
         Args:
             db: Database session
-            
+
         Returns:
             Number of memories deleted
         """
         memories = db.query(Memory).all()
         deleted_count = 0
-        
+
         for memory in memories:
             if memory.is_expired():
                 db.delete(memory)
                 deleted_count += 1
-        
+
         db.commit()
         return deleted_count
 

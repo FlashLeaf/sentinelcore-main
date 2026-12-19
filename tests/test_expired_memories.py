@@ -1,7 +1,7 @@
 """A memory past its TTL can no longer be read by anyone, and expired memories
 are deleted automatically without an admin having to call /memory/cleanup."""
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -27,7 +27,7 @@ def _store_and_expire(client, headers, content):
     db = SessionLocal()
     try:
         m = db.get(Memory, memory_id)
-        m.created_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=2)
+        m.created_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=2)
         db.commit()
     finally:
         db.close()
@@ -69,6 +69,7 @@ class TestExpiredMemoriesAreUnreadable:
 
 def test_startup_deletes_expired_memories(client, user):
     from fastapi.testclient import TestClient
+
     from backend.main import app
     uid, headers = user
     memory_id = _store_and_expire(client, headers, "past retention")
@@ -79,6 +80,7 @@ def test_startup_deletes_expired_memories(client, user):
 
 def test_cleanup_runs_on_a_schedule():
     import asyncio
+
     from backend.memory import cleanup
 
     calls = []

@@ -47,7 +47,7 @@ async def update_policy_rules(
     try:
         policy_engine.save_rules(rules)
     except InvalidRulesError as e:
-        raise HTTPException(status_code=400, detail=f"Invalid policy rules: {e}")
+        raise HTTPException(status_code=400, detail=f"Invalid policy rules: {e}") from e
 
     append_audit_log(
         db,

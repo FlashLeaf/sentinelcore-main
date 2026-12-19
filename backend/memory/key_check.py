@@ -45,7 +45,7 @@ def verify_key_matches_database(db: Session, crypto: MemoryCrypto) -> None:
         try:
             crypto.decrypt(existing.content_encrypted)
         except Exception:
-            raise _mismatch()
+            raise _mismatch() from None
 
     set_key_check(db, crypto)
     db.commit()

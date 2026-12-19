@@ -1,14 +1,15 @@
 """Key rotation endpoints."""
 import os
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from backend.database import get_db
-from backend.models import User, Memory
 from backend.auth.security import get_current_admin_user
+from backend.config import settings
+from backend.database import get_db
 from backend.memory.crypto import MemoryCrypto
 from backend.memory.key_check import set_key_check
-from backend.config import settings
+from backend.models import Memory, User
 
 router = APIRouter(prefix="/crypto", tags=["crypto"])
 
@@ -49,11 +50,11 @@ async def rotate_key(
     for mem in memories:
         try:
             plaintexts[mem.id] = old_crypto.decrypt(mem.content_encrypted)
-        except Exception:
+        except Exception as e:
             raise HTTPException(
                 status_code=500,
                 detail=f"Key rotation aborted: memory {mem.id} cannot be decrypted. Nothing was changed."
-            )
+            ) from e
 
     new_key = MemoryCrypto.generate_key()
     new_crypto = MemoryCrypto(new_key)
@@ -64,7 +65,7 @@ async def rotate_key(
         db.commit()
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Key rotation failed, nothing was changed: {e}")
+        raise HTTPException(status_code=500, detail=f"Key rotation failed, nothing was changed: {e}") from e
 
     _write_key_to_env(env_path, new_key)
 
@@ -81,8 +82,8 @@ async def rotate_key(
 
 def _write_key_to_env(env_path: str, new_key: str) -> None:
     """Replace DATABASE_ENCRYPTION_KEY in the .env file atomically."""
-    with open(env_path, "r") as f:
-        lines = [l for l in f.readlines() if not l.startswith("DATABASE_ENCRYPTION_KEY=")]
+    with open(env_path) as f:
+        lines = [line for line in f.readlines() if not line.startswith("DATABASE_ENCRYPTION_KEY=")]
     if lines and not lines[-1].endswith("\n"):
         lines[-1] += "\n"
     lines.append(f"DATABASE_ENCRYPTION_KEY={new_key}\n")

@@ -9,21 +9,20 @@ Core endpoint that processes prompts through the SentinelCore pipeline:
 6. Memory storage
 7. Audit logging
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy.orm import Session
-from pydantic import BaseModel
-from typing import List, Optional
 import json
 
-from backend.database import get_db
-from backend.audit_chain import append_audit_log
-from backend.models import User
-from backend.memory.store import memory_store
-from backend.policy.engine import policy_engine, require_known_policy
-from backend.filter.pii_detector import pii_detector
-from backend.auth.security import get_current_user
-from backend.limiter import limiter
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
+from backend.audit_chain import append_audit_log
+from backend.auth.security import get_current_user
+from backend.database import get_db
+from backend.filter.pii_detector import pii_detector
+from backend.limiter import limiter
+from backend.memory.store import memory_store
+from backend.models import User
+from backend.policy.engine import policy_engine, require_known_policy
 
 router = APIRouter(tags=["inference"])
 
@@ -35,23 +34,23 @@ class InferRequest(BaseModel):
 
 class InferResponse(BaseModel):
     response: str
-    redactions: List[dict]
+    redactions: list[dict]
     policy_applied: str
     memory_count: int
-    input_pii_detected: List[dict]
+    input_pii_detected: list[dict]
 
 
 @router.post("/infer", response_model=InferResponse)
 @limiter.limit("10/minute")
 async def infer(
     request: Request,
-    payload: InferRequest, 
+    payload: InferRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     Process inference request with policy enforcement and PII redaction.
-    
+
     This is the main endpoint that implements the SentinelCore pipeline:
     all processing happens inside the TEE boundary.
     """
@@ -59,7 +58,7 @@ async def infer(
 
     # Step 1: Scan input for PII
     input_pii = pii_detector.scan_input(payload.prompt)
-    
+
     # Step 2: Policy check
     is_allowed, violation_reason = policy_engine.is_allowed(
         payload.prompt, payload.policy_tag
@@ -81,16 +80,16 @@ async def infer(
             })
         )
         raise HTTPException(
-            status_code=403, 
+            status_code=403,
             detail=f"Policy violation: {violation_reason}"
         )
-    
+
     # Step 3: Load memories and build RAG context
     from backend.llm.rag import rag_retriever
     memories, context = rag_retriever.retrieve_relevant(
         db, current_user.user_id, query=payload.prompt
     )
-    
+
     # Step 4: Generate response using LLM
     from backend.llm.service import llm_service
     raw_response = llm_service.generate(
@@ -98,11 +97,11 @@ async def infer(
         context=context,
         max_tokens=500
     )
-    
+
     # Step 5: Redact PII from output
     redaction_rules = policy_engine.get_redaction_rules(payload.policy_tag)
     redaction_result = pii_detector.redact_pii(raw_response, redaction_rules)
-    
+
     # Step 6: Store new memory (encrypted)
     ttl = policy_engine.get_ttl(payload.policy_tag)
     conversation_entry = f"User: {payload.prompt}\nAssistant: {redaction_result.redacted_text}"
@@ -114,7 +113,7 @@ async def infer(
         policy_tag=payload.policy_tag,
         data_type="conversation"
     )
-    
+
     # Step 7: Log audit
     append_audit_log(
         db,
@@ -133,7 +132,7 @@ async def infer(
             "policy_summary": policy_engine.get_policy_summary(payload.policy_tag)
         })
     )
-    
+
     return InferResponse(
         response=redaction_result.redacted_text,
         redactions=redaction_result.redactions,

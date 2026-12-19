@@ -1,8 +1,11 @@
 """Database models for SentinelCore."""
-from sqlalchemy import Column, Integer, String, LargeBinary, DateTime, Boolean, Text
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.sql import func
 from datetime import datetime, timedelta
+
+from sqlalchemy import Boolean, Column, DateTime, Integer, LargeBinary, String, Text
+from sqlalchemy.orm import declarative_base
+from sqlalchemy.sql import func
+
+from backend.timeutil import utc_now_naive
 
 Base = declarative_base()
 
@@ -10,7 +13,7 @@ Base = declarative_base()
 class Memory(Base):
     """Encrypted memory storage with policy binding."""
     __tablename__ = "memories"
-    
+
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(String(255), index=True, nullable=False)
     data_type = Column(String(50), nullable=False, default="conversation")  # conversation, document, context
@@ -18,29 +21,29 @@ class Memory(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     ttl_hours = Column(Integer, nullable=False)
     policy_tag = Column(String(100), nullable=False, default="default")
-    
+
     def is_expired(self) -> bool:
         """Check if memory has expired based on TTL."""
         if self.created_at is None:
             return False
         expiry_time = self.created_at.replace(tzinfo=None) + timedelta(hours=self.ttl_hours)
-        return datetime.utcnow() > expiry_time
-    
+        return utc_now_naive() > expiry_time
+
     def expires_at(self) -> datetime:
         """Compute expiration datetime."""
         if self.created_at is None:
-            return datetime.utcnow()
+            return utc_now_naive()
         return self.created_at.replace(tzinfo=None) + timedelta(hours=self.ttl_hours)
 
 
 class AuditLog(Base):
     """Audit trail for all requests and policy decisions.
-    
+
     Uses hash chaining for tamper evidence:
     each log entry's hash includes the previous entry's hash.
     """
     __tablename__ = "audit_logs"
-    
+
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(String(255), index=True, nullable=False)
     timestamp = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -55,13 +58,13 @@ class AuditLog(Base):
     log_hash = Column(String(64), nullable=True)  # SHA-256 hash of this entry
     # Hash of previous entry (chain). Unique: two entries pointing at the same
     # predecessor would fork the chain, so the database refuses the second.
-    prev_hash = Column(String(64), nullable=True, unique=True)
+    prev_hash = Column(String(64), nullable=True, unique=True, index=True)
 
 
 class User(Base):
     """User management for access control and authentication."""
     __tablename__ = "users"
-    
+
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(String(255), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)

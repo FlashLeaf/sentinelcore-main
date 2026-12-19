@@ -1,6 +1,6 @@
 """Deletes expired memories at startup and then on a fixed schedule."""
 import asyncio
-from typing import Callable
+from collections.abc import Callable
 
 
 def delete_expired_now() -> int:
