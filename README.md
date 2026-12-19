@@ -6,7 +6,8 @@ tamper-evident audit log.
 
 It is the starting point for a **data-flow firewall for AI agents**: see
 [docs/ROADMAP.md](docs/ROADMAP.md) for the plan and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-for how the code fits together.
+for how the code fits together. What it defends against, and what it does not yet,
+is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 ## What it does today
 
