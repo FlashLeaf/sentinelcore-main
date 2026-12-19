@@ -1,0 +1,7 @@
+[tool.ruff.lint]
+# Errors that break code: syntax errors, undefined names, invalid comparisons.
+# The full rule set (163 findings today) is enabled in the Phase 0 cleanup item.
+select = ["E9", "F63", "F7", "F82"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

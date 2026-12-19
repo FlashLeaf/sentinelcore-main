@@ -1,0 +1,64 @@
+# SentinelCore roadmap: a data-flow firewall for AI agents
+
+Goal: an AI-agent firewall that stops data from leaking through agent tool calls
+without breaking the agent's task, deployed on AWS, with detections in a SIEM, and
+measured on public benchmarks (AgentDojo, MCPTox).
+
+Each Phase 0 fix is agreed before it is built, is built test-first, and lands as its
+own pull request. Item numbers (#n) refer to the December 2026 repository audit.
+
+## Phase 0: fixes before Phase 1 (about 2 weeks)
+
+- [x] Encryption key required and checked at startup; wrong key detected (PR #3)
+- [x] #4 Dependencies locked for Python 3.11 to 3.13, `python-jose` replaced by `PyJWT`, CI (tests, ruff, pip-audit)
+- [ ] #1 `SECRET_KEY` required, no public default; Dockerfile stops copying `.env.example`
+- [ ] #2 Policy editing: admins only, through the API, audited
+- [ ] #5, #11, #10 Login rate limit; password and user-name rules; escape user names in `dashboard/app.js`
+- [ ] #6, #7 Memory TTL comes from the policy; unknown policy names are rejected
+- [ ] #9 Expired memories hidden and cleaned up automatically
+- [ ] #12 Audit log appends are safe under concurrent requests
+- [ ] #8 (small part) Fix the `credit_card` keyword; real fix in Phase 2
+- [ ] #23 Alembic migrations
+- [ ] #29 Deprecated APIs replaced; full `ruff` rule set enabled
+- [ ] #32, #33 Docs cut down to what the code does; TEE labelled as simulated
+- [ ] Repository renamed to `sentinelcore` (owner, in GitHub settings), CV link updated
+
+Moved to later phases: #3 and #18-21 (Phase 2), #15 and #16 (Phase 3), #13 (Phase 4).
+Out of scope: #14 (real TEE), #17 (HTML dashboard, to be removed), #35 (RAG).
+
+## Phase 1: foundation and baseline (weeks 1-3)
+
+- [ ] Threat model (assets, entry points, exfiltration channels; MITRE ATLAS and STRIDE)
+- [ ] Related work note: CaMeL, FIDES, AgentDojo, MCPTox
+- [ ] Pass-through OpenAI-compatible gateway (`OPENAI_BASE_URL`), all tool calls and results in the audit log
+- [ ] AgentDojo baseline with no defence: attack success rate and task completion rate
+
+## Phase 2: data-flow labels and egress policy (weeks 4-6)
+
+- [ ] Label content by source (user, trusted tool, untrusted tool result) and sensitivity
+- [ ] YAML egress policy over sinks (tool-call arguments, URLs, model answers): allow, mask, strip, ask
+- [ ] Redact input before it reaches the model (#3)
+- [ ] Compare no defence, block-everything and data-flow control on AgentDojo
+
+## Phase 3: AWS deployment (weeks 7-8)
+
+- [ ] Terraform: ECS Fargate, RDS in private subnets, TLS, CloudWatch, budget alarms, one-command teardown
+- [ ] KMS envelope encryption with per-user data keys (crypto-shredding for "forget me", #15)
+- [ ] Secrets Manager for `SECRET_KEY`; least-privilege IAM; tfsec or checkov in CI (#16)
+
+## Phase 4: detection engineering (weeks 9-10)
+
+- [ ] Structured security events to Splunk or Wazuh
+- [ ] Sigma detections mapped to MITRE ATLAS, with replayed-attack tests
+- [ ] Audit-chain head anchored in S3 Object Lock (#13)
+
+## Phase 5: evaluation and publication (weeks 11-12)
+
+- [ ] Full AgentDojo and MCPTox runs, latency and cost overhead, limitations
+- [ ] Write-up, README, 3-minute demo video, CV and LinkedIn update
+
+## Decisions made
+
+- **Language: Python.** The gateway grows out of the existing SentinelCore code, AgentDojo and MCPTox are Python, and one language keeps the 12 weeks realistic. Go is revisited only if Phase 5 shows the gateway's latency is a real problem.
+- **Benchmark model: one small, cheap OpenAI tool-calling model that AgentDojo already supports, pinned to an exact dated version.** The gateway speaks the OpenAI API, AgentDojo's published baselines include OpenAI models so our numbers can be compared with theirs, and a "mini" tier model keeps each full run to a few dollars. The exact model is picked in Week 3 from AgentDojo's supported list and recorded here, and the same pinned version is used for the baseline and every defended run.
+- **Spending cap: US$25 for Phase 1, US$50 for the whole project.** Set as a hard limit in the provider's billing settings, not just tracked. Runs start on a fixed subset of AgentDojo tasks; the full suite runs only once the subset gives stable numbers.
