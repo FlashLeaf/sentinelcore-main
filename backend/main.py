@@ -46,7 +46,10 @@ async def lifespan(app: FastAPI):
     # TEE attestation check
     from backend.tee.enclave import enclave_context
     verified = enclave_context.verify_and_enter()
-    print(f"🔒 TEE Mode: {settings.tee_mode} | Verified: {verified}")
+    if settings.tee_mode == "simulated":
+        print("🔒 TEE: simulated. No hardware isolation; attestation reports are not real.")
+    else:
+        print(f"🔒 TEE Mode: {settings.tee_mode} | Verified: {verified}")
 
     yield
 

@@ -57,7 +57,7 @@ class TestAttestation:
         r = client.get("/attestation")
         assert r.status_code == 200
         data = r.json()
-        assert data["is_tee"] is True
+        assert data["is_tee"] is False
         assert data["mode"] == "simulated"
 
     def test_policies_endpoint(self, client):

@@ -514,6 +514,8 @@ elif page == "🔒 TEE Status":
         with col1:
             if attestation.get("is_tee"):
                 st.success("🟢 TEE Active")
+            elif attestation.get("mode") == "simulated":
+                st.warning("🟡 Simulated TEE: no hardware isolation, nothing is attested")
             else:
                 st.warning("🟡 TEE Not Verified")
 
