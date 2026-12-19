@@ -11,6 +11,7 @@ The number after each entry is the chapter that explains it.
 | **Allow, mask, strip, ask** | The four actions the planned egress policy can take at a sink. (11) |
 | **Associated data** | Data authenticated with a ciphertext but not encrypted, such as the owner's ID. (6) |
 | **ATLAS** | MITRE's catalogue of attack techniques against AI systems, with IDs like AML.T0051. (10) |
+| **Atomic write** | Replacing a file so that readers see the old contents or the new, never a mix: write a temporary file, then rename it over the old one. (6) |
 | **Attack success rate (ASR)** | The share of attack attempts that achieve the attacker's goal. Lower is better. (14) |
 | **Audit log** | A record of every decision the system made: who, what, which rule, when. (8) |
 | **Authentication** | Proving who you are. (5) |
@@ -31,6 +32,7 @@ The number after each entry is the chapter that explains it.
 | **Exfiltration** | Getting data out to an attacker. (10) |
 | **Fail closed** | When unsure, refuse. For example, an unknown policy name is an error, not "use the default". (1, 7) |
 | **FIDES** | A research planner that labels tool results with confidentiality and integrity lattices and checks policies at tool calls. (11) |
+| **fsync** | A system call that waits until a file's recent writes are on the disk itself, not only in memory, so a power cut cannot undo them. (6) |
 | **Hash** | A fixed-size fingerprint of data; any change to the data changes it. (8) |
 | **Hash chain** | Log entries where each hash covers the previous entry's hash, so edits break the chain. (8) |
 | **HMAC** | A hash computed with a secret key; only key holders can make or check it. JWTs here use HMAC-SHA256. (5, 8) |
@@ -51,6 +53,7 @@ The number after each entry is the chapter that explains it.
 | **Migration** | A script that moves a database schema from one version to the next. (4) |
 | **Nonce** | A number used once; GCM needs a fresh one for every encryption under a key. (6) |
 | **ORM** | Object-relational mapper: working with database rows as objects. SQLAlchemy here. (4) |
+| **Pending key** | A new encryption key saved in `.env` as `DATABASE_ENCRYPTION_KEY_PENDING` during a rotation, before any data needs it. (6) |
 | **PII** | Personally identifiable information: data that points to a person. (7) |
 | **Policy** | A named set of rules: blocked words, masking and retention today; egress rules in Phase 2. (7, 11) |
 | **Prompt injection** | Text that makes a model follow the attacker's instructions. Direct: typed by the user. Indirect: hidden in content the model reads. (10) |

@@ -36,9 +36,13 @@ Out of scope: #14 (real TEE), #17 (HTML dashboard, to be removed), #35 (RAG).
 
 Found while writing the learning guide:
 
-- [ ] Key rotation loses every memory if writing `.env` fails after the database commit; save the new key before the data depends on it ([chapter 6](learn/06-encryption-and-keys.md#known-gaps))
+- [x] Key rotation loses every memory if writing `.env` fails after the database commit; save the new key before the data depends on it ([chapter 6](learn/06-encryption-and-keys.md#what-went-wrong-and-the-fix))
 - [ ] The `alembic` command fails with `No module named 'backend'`; add `prepend_sys_path = .` to `alembic.ini`
 - [ ] The `/infer` docstring and `demo.py` step titles still say processing happens inside a TEE
+
+Found while fixing key rotation:
+
+- [ ] Rewriting `.env` (key rotation, `generate_key.py`) resets its permissions to the default, usually readable by every user on the host; keep the file's mode ([chapter 6](learn/06-encryption-and-keys.md#known-gaps))
 
 ## Phase 2: data-flow labels and egress policy (weeks 4-6)
 

@@ -54,6 +54,23 @@ Questions to ask of any encrypted system:
 | What if it is wrong? | The server refuses to start (key check) |
 | How is it changed? | `POST /crypto/rotate_key`, admin only |
 
+### Changing a key without losing data
+
+Rotation changes two things that cannot be committed together: the data in the
+database and the key in `.env`. A crash can stop the process between any two
+writes, so their order decides what survives. The rule: **save what the data will
+need before the data needs it.**
+
+1. Write the new key to disk next to the old one, and wait until it is really
+   there. Operating systems keep recent writes in memory for a while; `fsync`
+   waits until they reach the disk, so a power cut cannot undo them.
+2. Re-encrypt the data in one database transaction.
+3. Remove the old key.
+
+Wherever the process stops, the key the data needs is on disk, and the next start
+can tell which one it is by trying both. Databases follow the same rule inside:
+a write-ahead log records each change durably before it is applied.
+
 ### Envelope encryption (where this is going)
 
 In Phase 3 the key moves to a **key management service** (AWS KMS). The pattern
@@ -101,11 +118,26 @@ only show up later as missing data.
    environment, which would override `.env` at the next start.
 2. Decrypt **every** memory with the old key. If one fails, stop: nothing has
    changed yet.
-3. Re-encrypt everything with a new key, update the key check, `db.commit()`.
-4. Write the new key to `.env`: write a temporary file, then `os.replace` it over
-   the old one, so the file is never half-written.
-5. Switch the running process to the new key. The key is never returned to the
-   caller.
+3. Save the new key in `.env` as `DATABASE_ENCRYPTION_KEY_PENDING`, next to the
+   old key. No data needs it yet.
+4. Re-encrypt everything with the new key, update the key check, `db.commit()`,
+   and switch the running process to the new key.
+5. Make the new key `DATABASE_ENCRYPTION_KEY` and drop the pending line. The key
+   is never returned to the caller.
+
+Every `.env` change goes through `update_env_file` (`backend/env_file.py`): write
+a temporary file, `fsync` it, `os.replace` it over the old one, then `fsync` the
+directory so the rename itself is on disk. The file is never half-written, and
+each step is on disk before the next one starts.
+
+**Recovery** (`settle_pending_key` in `backend/memory/key_check.py`). If the
+process stops between steps 3 and 5, `.env` holds both keys. At the next start
+the key check is tried with each. If the old key opens the database, the commit
+never happened and the pending key is dropped; if the new key does, it becomes
+`DATABASE_ENCRYPTION_KEY`. The same check runs when `db.commit()` raises,
+because a network database such as PostgreSQL can commit and then lose the
+connection before it confirms. If only step 5 fails, the response carries a
+`warning` and the next start finishes the job.
 
 ## Try it
 
@@ -154,25 +186,31 @@ and start the server. It refuses and explains why. Restore `.env.bak`.
    rotation and that the response never contains the key.
 3. **The app read `.env` from one place and rotation wrote to another.** Fix: one
    location (the repository root, or `SENTINELCORE_ENV_FILE`) for both.
+4. **A crash or a failed `.env` write after the commit lost every memory.**
+   Rotation committed the re-encrypted data first and wrote the new key to `.env`
+   second. If the process died in between, or the write failed (a full disk, a
+   read-only file), the only copy of the new key was in memory: after a restart
+   the key check failed and the server would not start. Fix: steps 3 to 5 above,
+   and recovery at startup. `tests/test_encryption_key.py` kills the process just
+   before and just after the commit, then restarts it. `tests/test_security.py`
+   makes the `.env` write fail before and after the commit, and makes the commit
+   fail, or succeed and still report an error.
 
 ## Known gaps
 
 These are real weaknesses in the current code. Each is a good exercise.
 
-1. **A failed `.env` write after the commit loses everything.** Between step 3 and
-   step 4 the database holds data encrypted under a key that exists only in
-   memory. If the process dies there, or the write fails (a full disk, a
-   read-only file), the new key is lost, the key check no longer matches the key
-   on disk, and the server will not start. This was reproduced with a test that
-   makes the write fail. The fix is to make the new key durable **before** the
-   data depends on it, for example by writing it as a pending key first, and
-   accepting either key at startup until the rotation finishes.
-2. **One process only.** The running process switches keys, but a second worker
+1. **One process only.** The running process switches keys, but a second worker
    process would keep the old one. Run a single worker, or move to KMS.
-3. **No associated data.** A ciphertext copied into another user's row decrypts
+2. **No associated data.** A ciphertext copied into another user's row decrypts
    without error. Passing the user ID as associated data would stop that.
-4. **The key sits next to the data.** Whoever can read `.env` and the database
+3. **The key sits next to the data.** Whoever can read `.env` and the database
    can read every memory. Phase 3 moves the master key into KMS.
+4. **Rewriting `.env` loosens its permissions.** Rotation and `generate_key.py`
+   write the new file with default permissions, usually readable by every user
+   on the host, even if `.env` was readable only by its owner (`chmod 600`).
+   Copying the old file's mode onto the temporary file before the rename would
+   fix it.
 
 ## Build it yourself
 
@@ -204,8 +242,9 @@ Then:
    unreadable there.
 3. Add a key check row and a test that starting with a wrong key fails.
 4. Write rotation, then write a test that makes the key-file write fail after
-   the commit. Watch your data become unreadable. Then make the test pass by
-   saving the new key before committing. This is Known gap 1, fixed in miniature.
+   the commit. Watch your data become unreadable. Then make the test pass: save
+   the new key before committing, and at startup keep whichever key opens the
+   data. SentinelCore fixed the same bug this way (What went wrong, item 4).
 
 ## Check yourself
 
@@ -214,7 +253,9 @@ Then:
 3. Why does rotation decrypt every memory before changing anything?
 4. Walk through what happens if the power fails right after `db.commit()` in
    `rotate_key`. Which key is in `.env`, and which key encrypted the data?
-5. How does envelope encryption make rotation cheaper?
+5. Step 3 also writes the current key to `.env`. When is that not already the
+   key in `.env`, and what would be lost without it?
+6. How does envelope encryption make rotation cheaper?
 
 ## Go deeper
 
