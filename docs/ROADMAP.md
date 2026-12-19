@@ -16,7 +16,7 @@ own pull request. Item numbers (#n) refer to the December 2026 repository audit.
 - [x] #5, #11, #10 Login rate limit; password and user-name rules; escape user names in `dashboard/app.js`
 - [x] #6, #7 Memory TTL comes from the policy; unknown policy names are rejected
 - [x] #9 Expired memories hidden and cleaned up automatically
-- [ ] #12 Audit log appends are safe under concurrent requests
+- [x] #12 Audit log appends are safe under concurrent requests
 - [ ] #8 (small part) Fix the `credit_card` keyword; real fix in Phase 2
 - [ ] #23 Alembic migrations
 - [ ] #29 Deprecated APIs replaced; full `ruff` rule set enabled
