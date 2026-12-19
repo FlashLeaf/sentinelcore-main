@@ -19,7 +19,7 @@ from backend.database import get_db
 from backend.audit_chain import append_audit_log
 from backend.models import User
 from backend.memory.store import memory_store
-from backend.policy.engine import policy_engine
+from backend.policy.engine import policy_engine, require_known_policy
 from backend.filter.pii_detector import pii_detector
 from backend.auth.security import get_current_user
 from backend.limiter import limiter
@@ -55,6 +55,8 @@ async def infer(
     This is the main endpoint that implements the SentinelCore pipeline:
     all processing happens inside the TEE boundary.
     """
+    require_known_policy(payload.policy_tag)
+
     # Step 1: Scan input for PII
     input_pii = pii_detector.scan_input(payload.prompt)
     

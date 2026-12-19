@@ -7,7 +7,7 @@ PRD endpoints:
 """
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 import json
 
@@ -17,15 +17,31 @@ from backend.models import Memory, User
 from backend.memory.store import memory_store
 from backend.tee.enclave import enclave_context
 from backend.auth.security import get_current_user, get_current_admin_user
+from backend.policy.engine import policy_engine, require_known_policy
 
 
 router = APIRouter(tags=["memory"])
 
 
+def resolve_ttl(policy_tag: str, requested: Optional[int]) -> int:
+    """The policy's TTL, or a shorter one the client asked for."""
+    require_known_policy(policy_tag)
+    policy_ttl = policy_engine.get_ttl(policy_tag)
+    if requested is None:
+        return policy_ttl
+    if requested > policy_ttl:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ttl_hours {requested} exceeds policy '{policy_tag}' maximum of {policy_ttl} hours",
+        )
+    return requested
+
+
 class StoreMemoryRequest(BaseModel):
     content: str
     data_type: str = "document"  # conversation, document, context
-    ttl_hours: int = 24
+    # Optional: the policy sets the TTL. A client may ask for a shorter one only.
+    ttl_hours: Optional[int] = Field(default=None, ge=1)
     policy_tag: str = "default"
 
 
@@ -57,11 +73,12 @@ async def store_memory(
     Content is encrypted with AES-256-GCM before storage.
     Each memory carries its own policy tag for fine-grained governance.
     """
+    ttl_hours = resolve_ttl(request.policy_tag, request.ttl_hours)
     memory = memory_store.store_memory(
         db=db,
         user_id=current_user.user_id,
         content=request.content,
-        ttl_hours=request.ttl_hours,
+        ttl_hours=ttl_hours,
         policy_tag=request.policy_tag,
         data_type=request.data_type
     )
@@ -75,7 +92,7 @@ async def store_memory(
         details=json.dumps({
             "memory_id": memory.id,
             "data_type": request.data_type,
-            "ttl_hours": request.ttl_hours,
+            "ttl_hours": ttl_hours,
             "content_length": len(request.content)
         })
     )
@@ -85,7 +102,7 @@ async def store_memory(
         memory_id=memory.id,
         user_id=current_user.user_id,
         data_type=request.data_type,
-        ttl_hours=request.ttl_hours,
+        ttl_hours=ttl_hours,
         policy_tag=request.policy_tag
     )
 
