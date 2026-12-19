@@ -18,7 +18,7 @@ own pull request. Item numbers (#n) refer to the December 2026 repository audit.
 - [x] #9 Expired memories hidden and cleaned up automatically
 - [x] #12 Audit log appends are safe under concurrent requests
 - [x] #8 (small part) Fix the `credit_card` keyword; real fix in Phase 2
-- [ ] #23 Alembic migrations
+- [x] #23 Alembic migrations
 - [ ] #29 Deprecated APIs replaced; full `ruff` rule set enabled
 - [ ] #32, #33 Docs cut down to what the code does; TEE labelled as simulated
 - [ ] Repository renamed to `sentinelcore` (owner, in GitHub settings), CV link updated

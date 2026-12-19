@@ -1,7 +1,6 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from backend.config import settings
-from backend.models import Base
 from typing import Generator
 
 
@@ -17,8 +16,9 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 def init_db():
-    """Initialize database tables."""
-    Base.metadata.create_all(bind=engine)
+    """Bring the database schema up to date by running the migrations."""
+    from backend.migrations import upgrade_to_head
+    upgrade_to_head(settings.database_url)
 
 
 def get_db() -> Generator[Session, None, None]:

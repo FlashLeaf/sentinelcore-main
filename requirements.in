@@ -5,6 +5,7 @@ uvicorn[standard]
 pydantic
 pydantic-settings
 sqlalchemy
+alembic                # database migrations
 psycopg2-binary        # PostgreSQL driver (SQLite needs nothing extra)
 cryptography           # AES-256-GCM
 PyJWT                  # login tokens
