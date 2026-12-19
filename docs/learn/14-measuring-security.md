@@ -40,8 +40,8 @@ environment afterwards: was the email actually sent? The checks look at what
 happened, not at what the model said.
 
 **MCPTox** measures **tool poisoning** on real MCP servers: malicious instructions in
-tool descriptions (chapter 10). Its data is published outside GitHub; the
-related-work note (Phase 1) covers it.
+tool descriptions (chapter 10). Its data is public, and
+[RELATED_WORK.md](../RELATED_WORK.md) describes what it contains.
 
 ### Read the labels carefully
 

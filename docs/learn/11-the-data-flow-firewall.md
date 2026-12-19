@@ -203,7 +203,7 @@ Steps:
   the idea CaMeL makes rigorous
 - [Sabelfeld and Myers, "Language-based information-flow security" (2003)](https://www.cs.cornell.edu/andru/papers/jsac/sm-jsac03.pdf),
   the classic survey of IFC
-- `docs/RELATED_WORK.md` (coming in Phase 1): how SentinelCore compares with CaMeL,
-  FIDES, AgentDojo and MCPTox
+- [RELATED_WORK.md](../RELATED_WORK.md): how SentinelCore compares with CaMeL,
+  FIDES, AgentDojo and MCPTox, with every number checked against the papers
 
 Next: [12. Testing and engineering practice](12-testing-and-engineering.md)

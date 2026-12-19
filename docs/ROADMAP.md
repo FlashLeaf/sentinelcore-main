@@ -29,10 +29,10 @@ Out of scope: #14 (real TEE), #17 (HTML dashboard, to be removed), #35 (RAG).
 ## Phase 1: foundation and baseline (weeks 1-3)
 
 - [x] Threat model (assets, entry points, exfiltration channels; MITRE ATLAS and STRIDE): [THREAT_MODEL.md](THREAT_MODEL.md)
-- [x] Learning guide for newcomers: [learn/](learn/README.md). Each phase updates the chapters it changes.
 - [ ] Related work note: CaMeL, FIDES, AgentDojo, MCPTox
 - [ ] Pass-through OpenAI-compatible gateway (`OPENAI_BASE_URL`), all tool calls and results in the audit log
 - [ ] AgentDojo baseline with no defence: attack success rate and task completion rate
+- [x] Learning guide for newcomers: [learn/](learn/README.md). Each phase updates the chapters it changes.
 
 Found while writing the learning guide:
 
