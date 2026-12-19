@@ -7,6 +7,7 @@ database and one .env file, and talks to it only through the HTTP API.
 import base64
 import json
 import os
+import stat
 import subprocess
 import sys
 import textwrap
@@ -234,6 +235,20 @@ class TestGenerateKey:
         assert run_generate_key(env_file).returncode == 0
         assert "TEE_MODE=simulated" in env_file.read_text()
         assert len(base64.b64decode(key_in(env_file))) == 32
+
+    @pytest.mark.skipif(os.name == "nt", reason="Windows has no Unix permission bits")
+    def test_new_env_file_is_readable_only_by_its_owner(self, tmp_path, permissive_umask):
+        env_file = tmp_path / ".env"
+        assert run_generate_key(env_file).returncode == 0
+        assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+
+    @pytest.mark.skipif(os.name == "nt", reason="Windows has no Unix permission bits")
+    def test_copied_env_file_becomes_readable_only_by_its_owner(self, tmp_path, permissive_umask):
+        env_file = tmp_path / ".env"
+        env_file.write_text(open(os.path.join(REPO_ROOT, ".env.example")).read())
+        env_file.chmod(0o644)   # as `cp .env.example .env` leaves it: readable by everyone
+        assert run_generate_key(env_file).returncode == 0
+        assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
 
     def test_never_overwrites_an_existing_key(self, tmp_path):
         env_file = tmp_path / ".env"

@@ -8,6 +8,8 @@ Run once when setting up: python generate_key.py
 - SECRET_KEY signs login tokens. An existing strong secret is kept; a missing,
   placeholder or too-short one is replaced (that only signs everyone out).
 
+.env ends up readable only by its owner, since it holds the keys.
+
 Exits 1 if both keys were already valid and nothing was written.
 """
 import base64
@@ -16,7 +18,7 @@ import os
 import secrets
 import sys
 
-from backend.env_file import ENV_FILE
+from backend.env_file import ENV_FILE, update_env_file
 from backend.memory.crypto import MemoryCrypto
 
 # Kept in step with backend/config.py, which this script must not import: loading
@@ -48,27 +50,23 @@ def main() -> int:
         with open(ENV_FILE) as f:
             lines = f.read().splitlines()
 
-    written = []
+    new_keys = {}
     for name, is_valid, generate in KEYS:
         prefix = name + "="
         existing = [line[len(prefix):].strip() for line in lines if line.startswith(prefix)]
-        if any(is_valid(v) for v in existing):
-            continue
-        lines = [line for line in lines if not line.startswith(prefix)]
-        lines.append(prefix + generate())
-        written.append(name)
+        if not any(is_valid(v) for v in existing):
+            new_keys[name] = generate()
 
-    if not written:
+    if not new_keys:
         print(f"{ENV_FILE} already has a valid DATABASE_ENCRYPTION_KEY and SECRET_KEY. "
               "Not replacing them: data encrypted with the key would become unreadable. "
               "To change the encryption key, rotate it.", file=sys.stderr)
         return 1
 
-    tmp_path = ENV_FILE + ".tmp"
-    with open(tmp_path, "w") as f:
-        f.write("\n".join(lines) + "\n")
-    os.replace(tmp_path, ENV_FILE)
-    print(f"Saved a new {' and '.join(written)} to {ENV_FILE}.\n"
+    if os.path.exists(ENV_FILE):
+        os.chmod(ENV_FILE, 0o600)   # before the keys go in; a new file is created this way
+    update_env_file(ENV_FILE, new_keys)
+    print(f"Saved a new {' and '.join(new_keys)} to {ENV_FILE}, readable only by its owner.\n"
           "Back this file up: without the encryption key, stored data cannot be recovered.")
     return 0
 

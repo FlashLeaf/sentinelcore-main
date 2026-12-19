@@ -6,6 +6,8 @@ rotation and generate_key.py always agree. Override with SENTINELCORE_ENV_FILE.
 """
 import contextlib
 import os
+import stat
+from typing import TextIO
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV_FILE = os.getenv("SENTINELCORE_ENV_FILE", os.path.join(REPO_ROOT, ".env"))
@@ -18,18 +20,25 @@ def update_env_file(path: str, changes: dict[str, str | None]) -> None:
     The new contents go to a temporary file that is flushed to disk and then
     renamed over the old file, and the rename is flushed too. So the file is
     never half-written, and once this returns the change survives a crash or a
-    power cut.
+    power cut. The file keeps its permissions; a missing file is created
+    readable only by its owner.
     """
     replaced = tuple(f"{name}=" for name in changes)
-    with open(path) as f:
-        lines = [line for line in f if not line.startswith(replaced)]
+    try:
+        with open(path) as f:
+            mode = stat.S_IMODE(os.fstat(f.fileno()).st_mode)
+            lines = [line for line in f if not line.startswith(replaced)]
+    except FileNotFoundError:
+        mode, lines = 0o600, []
     if lines and not lines[-1].endswith("\n"):
         lines[-1] += "\n"
     lines += [f"{name}={value}\n" for name, value in changes.items() if value is not None]
 
     tmp_path = path + ".tmp"
     try:
-        with open(tmp_path, "w") as f:
+        with _create_owner_only(tmp_path) as f:
+            if os.name != "nt":  # Windows has no Unix permission bits
+                os.fchmod(f.fileno(), mode)
             f.writelines(lines)
             f.flush()
             os.fsync(f.fileno())
@@ -39,6 +48,17 @@ def update_env_file(path: str, changes: dict[str, str | None]) -> None:
             os.remove(tmp_path)
         raise
     _flush_directory(os.path.dirname(os.path.abspath(path)))
+
+
+def _create_owner_only(path: str) -> TextIO:
+    """Create `path` as a new file readable only by its owner, open for writing.
+
+    A file left there by a crash is removed first. O_EXCL makes the call fail
+    rather than follow a symlink someone put at `path` in between.
+    """
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(path)
+    return os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w")
 
 
 def _flush_directory(path: str) -> None:

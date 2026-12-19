@@ -1,6 +1,7 @@
 """Regression tests for security bugs found in review, exercised through the HTTP API."""
 import errno
 import os
+import stat
 import sys
 import uuid
 
@@ -133,6 +134,18 @@ class TestKeyRotationKeepsDataReadable:
         assert "SECRET_KEY=keep-me" in text
         assert f"DATABASE_ENCRYPTION_KEY={settings.database_encryption_key}" in text
         assert "PENDING" not in text
+
+    @pytest.mark.skipif(os.name == "nt", reason="Windows has no Unix permission bits")
+    @pytest.mark.parametrize("mode", [0o600, 0o640], ids=oct)
+    def test_env_file_keeps_its_permissions(self, client, admin_headers, env_file, permissive_umask, mode):
+        env_file.chmod(mode)
+        assert client.post("/crypto/rotate_key", headers=admin_headers).status_code == 200
+        assert stat.S_IMODE(env_file.stat().st_mode) == mode
+
+    def test_a_leftover_temporary_file_does_not_block_rotation(self, client, admin_headers, env_file):
+        (env_file.parent / ".env.tmp").write_text("left behind by a crash\n")
+        assert client.post("/crypto/rotate_key", headers=admin_headers).status_code == 200
+        assert os.listdir(env_file.parent) == [".env"]
 
     def test_a_failed_env_write_changes_nothing(self, client, admin_headers, env_file, monkeypatch):
         from backend.config import settings

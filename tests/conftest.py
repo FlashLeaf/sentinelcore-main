@@ -80,6 +80,15 @@ def db_session():
         db.close()
 
 
+@pytest.fixture
+def permissive_umask():
+    """New files default to readable by everyone (umask 022, the usual setting), so
+    tests about file permissions give the same result on every machine."""
+    old = os.umask(0o022)
+    yield
+    os.umask(old)
+
+
 @pytest.fixture(autouse=True)
 def reset_rate_limits():
     """Each test starts with a fresh rate-limit budget (all tests share one client IP)."""
