@@ -17,7 +17,7 @@ own pull request. Item numbers (#n) refer to the December 2026 repository audit.
 - [x] #6, #7 Memory TTL comes from the policy; unknown policy names are rejected
 - [x] #9 Expired memories hidden and cleaned up automatically
 - [x] #12 Audit log appends are safe under concurrent requests
-- [ ] #8 (small part) Fix the `credit_card` keyword; real fix in Phase 2
+- [x] #8 (small part) Fix the `credit_card` keyword; real fix in Phase 2
 - [ ] #23 Alembic migrations
 - [ ] #29 Deprecated APIs replaced; full `ruff` rule set enabled
 - [ ] #32, #33 Docs cut down to what the code does; TEE labelled as simulated

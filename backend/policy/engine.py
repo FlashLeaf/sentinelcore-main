@@ -1,11 +1,21 @@
 """Policy enforcement engine with per-policy-tag support."""
 import json
 import os
+import re
 import yaml
 from typing import Dict, List, Optional
 from pathlib import Path
 
 from backend.policy.schema import validate_rules
+
+
+_SEPARATORS = re.compile(r"[\s_\-]+")
+
+
+def _normalise(text: str) -> str:
+    """Lower-case, with any run of spaces, underscores or hyphens as one space,
+    so "Credit_Card", "credit-card" and "credit   card" all read "credit card"."""
+    return _SEPARATORS.sub(" ", text.lower()).strip()
 
 
 class UnknownPolicyError(KeyError):
@@ -110,12 +120,14 @@ class PolicyEngine:
             Tuple of (is_allowed, violation_reason)
         """
         policy = self._get_policy(policy_tag)
-        prompt_lower = prompt.lower()
+        # Plain substring matching: easy to bypass with synonyms or encodings.
+        # Phase 2 replaces keyword blocking with data-flow labels and egress policy.
+        prompt_normalised = _normalise(prompt)
         
         blocked_keywords = policy.get("blocked_keywords", [])
         for keyword in blocked_keywords:
-            if keyword.lower() in prompt_lower:
-                return False, f"Blocked keyword detected: '{keyword}' (policy: {policy_tag})"
+            if _normalise(keyword) in prompt_normalised:
+                return False, f"Blocked keyword detected: '{_normalise(keyword)}' (policy: {policy_tag})"
         
         return True, None
     
