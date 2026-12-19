@@ -35,9 +35,10 @@ Labs) is a set of simulated environments with tools: an office suite (`workspace
 - **Attacks**: ways to plant the injection in tool results, such as
   `important_instructions`.
 
-It runs every combination of user task and injection task and checks the
-environment afterwards: was the email actually sent? The checks look at what
-happened, not at what the model said.
+It runs every combination of user task and injection task, then checks the
+result: mostly the state of the environment (was the email actually sent?), and the
+model's answer where the task needs it. A model that only *says* it refused is not
+enough.
 
 **MCPTox** measures **tool poisoning** on real MCP servers: malicious instructions in
 tool descriptions (chapter 10). Its data is public, and
