@@ -346,9 +346,10 @@ class TestPIIIsNotStoredOrEchoed:
     def test_response_metadata_does_not_echo_pii(self, client, infer_with_pii):
         _, r = infer_with_pii()
         body = r.json()
-        assert body["redactions"], "the mock LLM echoes the prompt, so output redaction must fire"
+        # The prompt is masked before the model sees it, so the mock echoes placeholders.
+        assert {d["type"] for d in body["prompt_redactions"]} >= {"email", "phone"}
         assert {d["type"] for d in body["input_pii_detected"]} >= {"email", "phone"}
-        for field in ("redactions", "input_pii_detected", "response"):
+        for field in ("redactions", "prompt_redactions", "input_pii_detected", "response"):
             assert EMAIL not in str(body[field]) and PHONE not in str(body[field])
 
     @pytest.mark.parametrize("policy_tag", ["default", "open"])

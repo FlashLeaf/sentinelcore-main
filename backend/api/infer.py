@@ -38,6 +38,7 @@ class InferResponse(BaseModel):
     policy_applied: str
     memory_count: int
     input_pii_detected: list[dict]
+    prompt_redactions: list[dict]
 
 
 @router.post("/infer", response_model=InferResponse)
@@ -92,19 +93,24 @@ async def infer(
         db, current_user.user_id, query=payload.prompt
     )
 
-    # Step 4: Generate response using LLM
+    # Step 4: Mask PII in what the model will see, per the policy. Memories keep
+    # the original (encrypted), so they are masked again each time they are replayed.
+    redaction_rules = policy_engine.get_redaction_rules(payload.policy_tag)
+    masked_prompt = pii_detector.redact_pii(payload.prompt, redaction_rules, synthetic=False)
+    masked_context = pii_detector.redact_pii(context, redaction_rules, synthetic=False).redacted_text
+
+    # Step 5: Generate response using LLM
     from backend.llm.service import llm_service
     raw_response = llm_service.generate(
-        prompt=payload.prompt,
-        context=context,
+        prompt=masked_prompt.redacted_text,
+        context=masked_context,
         max_tokens=500
     )
 
-    # Step 5: Redact PII from output
-    redaction_rules = policy_engine.get_redaction_rules(payload.policy_tag)
+    # Step 6: Redact PII from output
     redaction_result = pii_detector.redact_pii(raw_response, redaction_rules)
 
-    # Step 6: Store new memory (encrypted)
+    # Step 7: Store new memory (encrypted)
     ttl = policy_engine.get_ttl(payload.policy_tag)
     conversation_entry = f"User: {payload.prompt}\nAssistant: {redaction_result.redacted_text}"
     memory_store.store_memory(
@@ -116,7 +122,7 @@ async def infer(
         data_type="conversation"
     )
 
-    # Step 7: Log audit
+    # Step 8: Log audit
     append_audit_log(
         db,
         user_id=current_user.user_id,
@@ -128,6 +134,7 @@ async def infer(
         success=True,
         details=json.dumps({
             "input_pii": input_pii,
+            "prompt_masked": [r["type"] for r in masked_prompt.redactions],
             "memory_count": len(memories) + 1,
             "context_length": len(context),
             "redaction_count": len(redaction_result.redactions),
@@ -140,7 +147,8 @@ async def infer(
         redactions=redaction_result.redactions,
         policy_applied=payload.policy_tag,
         memory_count=len(memories) + 1,
-        input_pii_detected=input_pii
+        input_pii_detected=input_pii,
+        prompt_redactions=masked_prompt.redactions
     )
 
 

@@ -47,6 +47,7 @@ Found while fixing key rotation:
 Requested by the owner:
 
 - [x] Find and mask Indian identity and bank numbers: Aadhaar (with its Verhoeff check digit), PAN, passport, bank account, IFSC ([chapter 7](learn/07-policies-and-pii.md#in-the-code))
+- [x] Mask PII in the prompt and in replayed memories before the model call, so it never reaches the provider ([chapter 7](learn/07-policies-and-pii.md#in-the-code))
 
 ## Phase 2: data-flow labels and egress policy (weeks 4-6)
 

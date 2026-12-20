@@ -58,7 +58,7 @@ allow. This is called **information-flow control** (chapter 11).
 | A FastAPI server in front of a model, with logins and roles | A gateway any agent can use by changing one setting (`OPENAI_BASE_URL`) |
 | Stored memory encrypted with AES-256-GCM | Every tool call and tool result passes through it and is logged |
 | Named policies that set retention, PII redaction and blocked keywords | Data labelled by source and sensitivity; an egress policy on every exit |
-| PII redacted from answers and logs | PII masked before the prompt even reaches the model |
+| PII masked in prompts and replayed memories before the model sees them, and in answers and logs | PII restored in answers where policy allows; every exit governed, not only the model |
 | A hash-chained audit log | Detections sent to a SIEM, mapped to MITRE ATLAS |
 | Runs locally | Runs on AWS, deployed with Terraform, keys in KMS |
 | Unit and API tests | Measured on AgentDojo and MCPTox: attacks stopped and tasks completed |
@@ -93,7 +93,8 @@ code makes sense. All steps are in `backend/api/infer.py`, function `infer`.
 | 2 | The prompt is scanned for personal data (detected, not yet removed) | `backend/filter/pii_detector.py`, `scan_input` | 7 |
 | 3 | The prompt is checked against the policy's blocked keywords; a blocked prompt is logged and refused with 403 | `policy_engine.is_allowed` | 7 |
 | 4 | The user's live memories are decrypted and joined into context | `backend/llm/rag.py`, `retrieve_relevant` | 6, 9 |
-| 5 | The model is called (a mock model if no API key is set) | `backend/llm/service.py`, `llm_service.generate` | 9 |
+| 5 | Personal data in the prompt and the context is replaced with placeholders such as `[AADHAAR]`, as the policy says | `pii_detector.redact_pii` | 7 |
+| 5b | The model is called with the masked text (a mock model if no API key is set) | `backend/llm/service.py`, `llm_service.generate` | 9 |
 | 6 | Personal data in the answer is replaced, as the policy says | `pii_detector.redact_pii` | 7 |
 | 7 | The exchange is stored, encrypted, with the policy's time-to-live | `backend/memory/store.py`, `store_memory` | 6 |
 | 8 | An audit entry is appended, with personal data masked | `backend/audit_chain.py`, `append_audit_log` | 8 |

@@ -144,8 +144,8 @@ Without it, the server prints a warning and `person_names: true` masks nothing.
 
 | Data | What is done to it |
 |---|---|
-| The user's prompt | Scanned and recorded by type. **Sent to the model as typed.** |
-| Recent memories (the context) | Decrypted and **sent to the model** |
+| The user's prompt | Scanned, then masked with placeholders by the policy's rules **before it is sent to the model** |
+| Recent memories (the context) | Decrypted, then masked the same way before they are sent |
 | The model's answer | Masked by the policy's rules before anyone sees it |
 | The new memory | The prompt as typed plus the masked answer, encrypted |
 | The audit log | Prompt and answer masked with placeholders |
@@ -195,10 +195,11 @@ bypasses in four lines.
 
 ## Known gaps
 
-1. **Prompts reach the model unmasked**, and so do past conversations. If the
-   model runs at a provider such as OpenAI, PII leaves the system there. This is
-   an egress problem, and Phase 2 treats the model provider as a destination
-   with its own rules.
+1. **Masking stops only what the patterns find.** A number the patterns miss (see
+   2) still reaches the model provider. The model also sees `[AADHAAR]`, not the
+   number, so a task that needs the real value fails; restoring values in the
+   answer is Phase 2 work. And only traffic through `/infer` is masked: someone
+   pasting into an AI tool in a browser never passes SentinelCore.
 2. **Patterns guess.** Indian phone numbers written `+91 98765 43210`, and IBANs, are
    not found, and cards have no Luhn check. Bank account and passport numbers are
    found only after the word ("account", "passport"), so one written alone is
