@@ -134,8 +134,8 @@ go. Write down which one would survive an attacker who has read your code.
 
 Writing the threat model found problems in SentinelCore itself, now on the roadmap:
 
-1. **Prompts and memories reach the model unmasked** (T6, exit channel "the model
-   provider"). Planned for Phase 2: mask input before it goes upstream.
+1. **Prompts and memories reached the model unmasked** (T6, exit channel "the model
+   provider"). Fixed: `/infer` now masks both before the model call (chapter 7).
 2. **Deleting the newest audit entries is not detected** (T9). Planned for Phase 4:
    anchor the chain outside the database.
 3. **Tool definitions are not checked at all** (T3). Planned for Phase 2: treat them
