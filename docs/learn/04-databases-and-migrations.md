@@ -186,12 +186,12 @@ You should see `0002` as the version, password hashes starting with `$2b$`
 hand:
 
 ```bash
-python -m alembic current    # which revision the database is on
-python -m alembic history    # the chain: 0001 -> 0002
+alembic current    # which revision the database is on
+alembic history    # the chain: 0001 -> 0002
 ```
 
-Use `python -m alembic` in this repository: it lets Alembic find the `backend`
-package. The bare `alembic` command fails here with `No module named 'backend'`.
+The migrations import the app's models, so `alembic.ini` sets `prepend_sys_path`
+to put the repository on Python's import path; see "What went wrong" below.
 
 ## What went wrong, and the fix
 
@@ -204,6 +204,13 @@ package. The bare `alembic` command fails here with `No module named 'backend'`.
    table that already breaks the rule fails halfway through. Migration 0002
    checks first and tells the operator to export the audit log before doing
    anything. Lesson: a migration that touches security data must never guess.
+3. **The `alembic` command could not import the app.** A command installed by
+   pip does not put the current directory on Python's import path (`python -m`
+   does), so `env.py` stopped at `from backend.models import Base` with
+   `No module named 'backend'`. Fix: `prepend_sys_path = %(here)s` in
+   `alembic.ini`, with `path_separator = os` so a folder name with a space is not
+   split in two. A test in `tests/test_migrations.py` runs the real command from
+   another directory, on a copy of the code in a folder with a space in its name.
 
 ## Build it yourself
 

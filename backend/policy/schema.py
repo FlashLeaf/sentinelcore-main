@@ -4,7 +4,8 @@ Strict on purpose: a typo such as "e_mail" or a TTL of "24" (a string) would
 otherwise be accepted and silently do nothing.
 """
 
-PII_TYPES = {"email", "ssn", "phone", "credit_card", "person_names", "ip_address"}
+PII_TYPES = {"email", "ssn", "phone", "credit_card", "person_names", "ip_address",
+             "aadhaar", "pan", "passport", "bank_account", "ifsc"}
 POLICY_FIELDS = {"ttl_hours", "redaction_rules", "blocked_keywords"}
 MAX_TTL_HOURS = 24 * 365
 

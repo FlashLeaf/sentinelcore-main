@@ -37,12 +37,16 @@ Out of scope: #14 (real TEE), #17 (HTML dashboard, to be removed), #35 (RAG).
 Found while writing the learning guide:
 
 - [x] Key rotation loses every memory if writing `.env` fails after the database commit; save the new key before the data depends on it ([chapter 6](learn/06-encryption-and-keys.md#what-went-wrong-and-the-fix))
-- [ ] The `alembic` command fails with `No module named 'backend'`; add `prepend_sys_path = .` to `alembic.ini`
+- [x] The `alembic` command fails with `No module named 'backend'`; add `prepend_sys_path` to `alembic.ini` ([chapter 4](learn/04-databases-and-migrations.md#what-went-wrong-and-the-fix))
 - [x] The `/infer` docstring and `demo.py` step titles still say processing happens inside a TEE; say what happens instead, there and everywhere else the code made the claim ([chapter 9](learn/09-llms-and-agents.md#what-went-wrong-and-the-fix))
 
 Found while fixing key rotation:
 
 - [x] Rewriting `.env` (key rotation, `generate_key.py`) resets its permissions to the default, usually readable by every user on the host; keep the file's mode ([chapter 6](learn/06-encryption-and-keys.md#what-went-wrong-and-the-fix))
+
+Requested by the owner:
+
+- [x] Find and mask Indian identity and bank numbers: Aadhaar (with its Verhoeff check digit), PAN, passport, bank account, IFSC ([chapter 7](learn/07-policies-and-pii.md#in-the-code))
 
 ## Phase 2: data-flow labels and egress policy (weeks 4-6)
 

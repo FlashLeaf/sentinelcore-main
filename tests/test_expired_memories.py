@@ -86,8 +86,13 @@ def test_cleanup_runs_on_a_schedule():
     calls = []
 
     async def run():
+        # Wait for three runs rather than a fixed time: each run starts a worker
+        # thread, and a slow CI machine fitted only one into 0.1 seconds.
         task = asyncio.create_task(cleanup.run_periodically(0.01, lambda: calls.append(1)))
-        await asyncio.sleep(0.1)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + 5
+        while len(calls) < 3 and loop.time() < deadline:
+            await asyncio.sleep(0.01)
         task.cancel()
 
     asyncio.run(run())
