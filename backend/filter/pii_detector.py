@@ -2,6 +2,30 @@
 import re
 from dataclasses import dataclass, field
 
+# Verhoeff check digit tables (dihedral group D5), used by Aadhaar numbers.
+_VERHOEFF_D = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
+    [2, 3, 4, 0, 1, 7, 8, 9, 5, 6], [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
+    [4, 0, 1, 2, 3, 9, 5, 6, 7, 8], [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
+    [6, 5, 9, 8, 7, 1, 0, 4, 3, 2], [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
+    [8, 7, 6, 5, 9, 3, 2, 1, 0, 4], [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+]
+_VERHOEFF_P = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
+    [5, 8, 0, 3, 7, 9, 6, 1, 4, 2], [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
+    [9, 4, 5, 3, 1, 2, 6, 8, 7, 0], [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
+    [2, 7, 9, 3, 8, 0, 6, 4, 1, 5], [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
+]
+
+
+def verhoeff_valid(number: str) -> bool:
+    """True if the digits end in a valid Verhoeff check digit (spaces and hyphens ignored)."""
+    digits = [int(c) for c in number if c.isdigit()]
+    check = 0
+    for i, digit in enumerate(reversed(digits)):
+        check = _VERHOEFF_D[check][_VERHOEFF_P[i % 8][digit]]
+    return bool(digits) and check == 0
+
 
 @dataclass
 class RedactionResult:
@@ -13,10 +37,26 @@ class RedactionResult:
 class PIIDetector:
     """PII detection and redaction using regex patterns and optional spaCy NER."""
 
-    # Regex patterns for common PII
+    # Regex patterns for common PII. redact_pii applies them in this order, each to
+    # the text the earlier ones left, so the Indian numbers go before "phone",
+    # which would otherwise take a 10-digit account number. A pattern with a
+    # group named "value" masks only that group (the account number, not the
+    # word "account" before it).
     PATTERNS = {
         "ssn": r'\b\d{3}-\d{2}-\d{4}\b',
         "email": r'\b[\w\.-]+@[\w\.-]+\.\w{2,}\b',
+        # Only a number written after an account word: bare long numbers are too common.
+        "bank_account": r'(?i:\b(?:bank\s+)?(?:account|acct|a/c)(?:\s*(?:no\.?|number|num|#))?\s*[:#.-]?\s*)'
+                        r'(?P<value>\d{9,18})\b',
+        # 12 digits, first 2-9, optionally in groups of four; never part of a longer
+        # number such as a card. The Verhoeff check in VALIDATORS rules out 9 in 10.
+        "aadhaar": r'(?<![\d-])(?<!\d\s)[2-9]\d{3}([\s-]?)\d{4}\1\d{4}(?![\s-]?\d)',
+        # Five letters, four digits, a letter; the 4th letter names the holder type.
+        "pan": r'(?i:\b[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]\b)',
+        # A letter (not Q, X or Z) and seven digits, the first and last not 0.
+        "passport": r'\b[A-PR-WY][1-9]\d{5}[1-9]\b',
+        # Bank code, a 0, then the branch code.
+        "ifsc": r'\b[A-Z]{4}0[A-Z0-9]{6}\b',
         "phone": r'\b(?:\+?1[-.]?)?\(?\d{3}\)?[-.]?\d{3}[-.]?\d{4}\b',
         "credit_card": r'\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b',
         "ip_address": r'\b(?:\d{1,3}\.){3}\d{1,3}\b'
@@ -29,7 +69,17 @@ class PIIDetector:
         "phone": "[PHONE]",
         "credit_card": "[CREDIT_CARD]",
         "ip_address": "[IP_ADDRESS]",
-        "person": "[NAME]"
+        "person": "[NAME]",
+        "aadhaar": "[AADHAAR]",
+        "pan": "[PAN]",
+        "passport": "[PASSPORT]",
+        "bank_account": "[BANK_ACCOUNT]",
+        "ifsc": "[IFSC]"
+    }
+
+    # Extra checks a match must pass, beyond its pattern
+    VALIDATORS = {
+        "aadhaar": verhoeff_valid,
     }
 
     # Default redaction rules (all types enabled)
@@ -39,7 +89,12 @@ class PIIDetector:
         "phone": True,
         "credit_card": True,
         "ip_address": True,
-        "person_names": True
+        "person_names": True,
+        "aadhaar": True,
+        "pan": True,
+        "passport": True,
+        "bank_account": True,
+        "ifsc": True
     }
 
     def __init__(self, use_ner: bool = True):
@@ -100,13 +155,13 @@ class PIIDetector:
         # Apply regex-based redactions
         for pii_type, pattern in self.PATTERNS.items():
             if rules.get(pii_type, False):
-                matches = list(re.finditer(pattern, redacted_text))
+                matches = self._matches(pii_type, pattern, redacted_text)
                 # Process matches in reverse so indices don't shift when replacing
                 for match in reversed(matches):
                     placeholder = self._replacement(pii_type, synthetic)
 
                     # Replace just this specific match occurrence to handle multiple distinct matches
-                    start, end = match.span()
+                    start, end = self._span(match)
                     redacted_text = redacted_text[:start] + placeholder + redacted_text[end:]
 
                     redactions.append({
@@ -139,6 +194,16 @@ class PIIDetector:
         if not text:
             return text
         return self.redact_pii(text, self.DEFAULT_RULES, synthetic=False).redacted_text
+
+    def _matches(self, pii_type: str, pattern: str, text: str) -> list[re.Match]:
+        valid = self.VALIDATORS.get(pii_type)
+        matches = re.finditer(pattern, text)
+        return [m for m in matches if valid is None or valid(text[slice(*self._span(m))])]
+
+    @staticmethod
+    def _span(match: re.Match) -> tuple[int, int]:
+        """The part to mask: the "value" group if the pattern has one, else the whole match."""
+        return match.span("value") if "value" in match.re.groupindex else match.span()
 
     def _replacement(self, pii_type: str, synthetic: bool) -> str:
         if synthetic:
@@ -196,13 +261,13 @@ class PIIDetector:
         detected = []
 
         for pii_type, pattern in self.PATTERNS.items():
-            matches = re.finditer(pattern, text)
-            for match in matches:
+            for match in self._matches(pii_type, pattern, text):
+                start, end = self._span(match)
                 detected.append({
                     "type": pii_type,
-                    "value": match.group(0),
-                    "start": match.start(),
-                    "end": match.end()
+                    "value": text[start:end],
+                    "start": start,
+                    "end": end
                 })
 
         # NER-based detection

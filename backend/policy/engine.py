@@ -38,7 +38,12 @@ class PolicyEngine:
             "phone": True,
             "credit_card": True,
             "person_names": True,
-            "ip_address": False
+            "ip_address": False,
+            "aadhaar": True,
+            "pan": True,
+            "passport": True,
+            "bank_account": True,
+            "ifsc": True
         },
         "blocked_keywords": ["password", "social security"]
     }

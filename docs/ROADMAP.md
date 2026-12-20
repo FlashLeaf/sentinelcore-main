@@ -44,6 +44,10 @@ Found while fixing key rotation:
 
 - [x] Rewriting `.env` (key rotation, `generate_key.py`) resets its permissions to the default, usually readable by every user on the host; keep the file's mode ([chapter 6](learn/06-encryption-and-keys.md#what-went-wrong-and-the-fix))
 
+Requested by the owner:
+
+- [x] Find and mask Indian identity and bank numbers: Aadhaar (with its Verhoeff check digit), PAN, passport, bank account, IFSC ([chapter 7](learn/07-policies-and-pii.md#in-the-code))
+
 ## Phase 2: data-flow labels and egress policy (weeks 4-6)
 
 - [ ] Label content by source (user, trusted tool, untrusted tool result) and sensitivity

@@ -9,7 +9,12 @@
         "phone": true,
         "credit_card": true,
         "person_names": true,
-        "ip_address": false
+        "ip_address": false,
+        "aadhaar": true,
+        "pan": true,
+        "passport": true,
+        "bank_account": true,
+        "ifsc": true
       },
       "blocked_keywords": ["password", "social security"]
     },
@@ -21,7 +26,12 @@
         "phone": true,
         "credit_card": true,
         "person_names": true,
-        "ip_address": true
+        "ip_address": true,
+        "aadhaar": true,
+        "pan": true,
+        "passport": true,
+        "bank_account": true,
+        "ifsc": true
       },
       "blocked_keywords": ["password", "social security", "credit card", "bank account", "secret key"]
     },
@@ -33,7 +43,12 @@
         "phone": false,
         "credit_card": true,
         "person_names": false,
-        "ip_address": false
+        "ip_address": false,
+        "aadhaar": true,
+        "pan": true,
+        "passport": true,
+        "bank_account": true,
+        "ifsc": false
       },
       "blocked_keywords": ["password"]
     }

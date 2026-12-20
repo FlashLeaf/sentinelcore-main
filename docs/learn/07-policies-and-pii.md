@@ -115,6 +115,21 @@ PATTERNS = {
 }
 ```
 
+That is the shape of the US patterns. Indian numbers come next in the same dict,
+before `phone`, because each pattern runs on the text the earlier ones left:
+
+| Type | Matches | Extra check |
+|---|---|---|
+| `aadhaar` | 12 digits, first 2-9, optionally `1234 5678 9012` | Verhoeff check digit (`verhoeff_valid`), and never part of a longer number |
+| `pan` | `ABCPE1234F`: 5 letters, 4 digits, a letter | 4th letter must be a holder type (P person, C company, ...) |
+| `passport` | A letter (not Q, X, Z) and 7 digits | none |
+| `bank_account` | 9-18 digits **after** "account", "acct" or "a/c" | only the number is masked, the word stays |
+| `ifsc` | `ABCD0123456`: 4 letters, a 0, 6 letters or digits | none |
+
+A check digit is a digit computed from the others, so a typo or a random number
+usually fails it. Verhoeff catches every single-digit error and every swap of two
+neighbouring digits; about 1 random 12-digit number in 10 still passes.
+
 Names are found with spaCy's `en_core_web_lg` model **only if it is installed**.
 Without it, the server prints a warning and `person_names: true` masks nothing.
 
@@ -184,8 +199,10 @@ bypasses in four lines.
    model runs at a provider such as OpenAI, PII leaves the system there. This is
    an egress problem, and Phase 2 treats the model provider as a destination
    with its own rules.
-2. **The patterns are US-centred.** No Aadhaar, PAN, Indian phone numbers, IBANs or
-   passport numbers, and no Luhn check on cards.
+2. **Patterns guess.** Indian phone numbers written `+91 98765 43210`, and IBANs, are
+   not found, and cards have no Luhn check. A bank account number is found only
+   after an account word. Any letter and 7 digits (an order ID, a build number)
+   is masked as a passport, and 1 in 10 random 12-digit numbers as an Aadhaar.
 3. **Names need a large optional model.** Without it, name masking is silently off.
 4. **Keyword blocking** is easy to bypass and blocks harmless questions.
 
