@@ -51,8 +51,10 @@ async def infer(
     """
     Process inference request with policy enforcement and PII redaction.
 
-    This is the main endpoint that implements the SentinelCore pipeline:
-    all processing happens inside the TEE boundary.
+    The SentinelCore pipeline: scan the prompt for PII, check it against the
+    policy, add the user's memories as context, call the model, redact its
+    answer, store the exchange as an encrypted memory and write an audit entry.
+    It all runs in the ordinary server process: the TEE is simulated.
     """
     require_known_policy(payload.policy_tag)
 

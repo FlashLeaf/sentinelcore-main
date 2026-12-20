@@ -164,7 +164,7 @@ if "token" not in st.session_state:
 # ─── Sidebar ─────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown("# 🛡️ SentinelCore")
-    st.markdown("**Confidential AI Dashboard**")
+    st.markdown("**LLM gateway dashboard**")
 
     st.info(f"👤 Logged in as: **{st.session_state.get('user_id')}**\n\n🛡️ Role: **{st.session_state.get('role')}**")
     if st.button("🚪 Logout"):

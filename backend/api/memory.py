@@ -115,8 +115,8 @@ async def get_memories(
     """
     Retrieve decrypted memories for a user.
 
-    Decryption happens inside the TEE boundary. Memories past their TTL are
-    deleted, never returned.
+    The server decrypts them with the database key, in its ordinary process:
+    the TEE is simulated. Memories past their TTL are deleted, never returned.
     """
     if current_user.role != "admin" and current_user.user_id != user_id:
         raise HTTPException(status_code=403, detail="Not authorized to access these memories")
@@ -138,12 +138,13 @@ async def sanitize_user(
     db: Session = Depends(get_db)
 ):
     """
-    Implement "Forget Me" — delete all user data with cryptographic proof.
+    "Forget me": delete all of a user's memories. The account and its audit
+    entries stay.
 
-    This is the core user rights feature. The deletion is executed inside
-    the TEE and produces a SHA-256 proof hash that can be independently
-    verified. The proof includes the attestation token to prove the
-    deletion happened inside the secure enclave.
+    Returns a SHA-256 receipt of which memories were deleted and when, also
+    kept in the audit log. It is a record, not a proof: the TEE is simulated,
+    so nothing shows where the deletion ran, and the response shortens the
+    attestation token, so a client cannot recompute the hash.
     """
     if current_user.role != "admin" and current_user.user_id != user_id:
         raise HTTPException(status_code=403, detail="Not authorized to delete these memories")

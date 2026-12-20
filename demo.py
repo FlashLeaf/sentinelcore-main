@@ -31,10 +31,13 @@ def main():
     print_step("1. Checking TEE Attestation Status")
     try:
         res = requests.get(f"{BASE_URL}/attestation")
-        print_step("Attestation Report", res.json())
+        report = res.json()
+        print_step("Attestation Report", report)
     except Exception as e:
         print(f"Failed to connect: {e}")
         return
+    if not report.get("is_tee"):
+        print("The TEE is simulated: nothing below runs in hardware isolation.")
 
     user_id = f"demo_user_{int(time.time())}"
     password = "demo_password"
@@ -48,7 +51,7 @@ def main():
     headers = login(user_id, password)
 
     # 2. Run Inference with PII
-    print_step("2. Running Confidential Inference with PII")
+    print_step("2. Running Inference on a Prompt with PII")
     prompt = "Hello, my email is demo@company.com and my SSN is 999-12-3456. What can you do for me?"
     print(f"User Prompt: '{prompt}'")
 
@@ -59,14 +62,14 @@ def main():
     print_step("Inference Response", res.json())
 
     # 3. Check Memory (should see 1 active memory)
-    print_step("3. Retrieving Encrypted Memories (inside TEE)")
+    print_step("3. Retrieving Memories (stored encrypted, decrypted by the server)")
     res = requests.get(f"{BASE_URL}/get_memories/{user_id}", headers=headers)
     print_step("Memory Stats", res.json())
 
     # 4. Trigger Forget Me
     print_step("4. Triggering GDPR 'Forget Me' Request")
     res = requests.delete(f"{BASE_URL}/sanitize_user/{user_id}", headers=headers)
-    print_step("Deletion Proof", res.json())
+    print_step("Deletion Receipt", res.json())
 
     # 5. Check Memory Again
     print_step("5. Verifying Memory Deletion")

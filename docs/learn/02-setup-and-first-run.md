@@ -72,9 +72,10 @@ In a second terminal, with the server running:
 python demo.py
 ```
 
-It registers a user, logs in, sends a prompt containing an email address, stores
-a memory, reads memories back, and deletes them with "forget me". Read `demo.py`
-alongside its output: it is short and shows the API from a client's point of view.
+It checks the TEE attestation (and says the TEE is simulated), registers a user,
+logs in, sends a prompt containing an email address, stores a memory, reads
+memories back, and deletes them with "forget me". Read `demo.py` alongside its
+output: it is short and shows the API from a client's point of view.
 
 To see the admin-only steps, create an admin first:
 
