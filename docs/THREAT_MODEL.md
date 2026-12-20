@@ -154,8 +154,8 @@ An injected instruction is written to long-term memory (X4) and acted on in a la
 Raw PII and secrets in prompts cross B3 to the provider (X5).
 - **ATLAS:** none (a privacy exposure rather than an adversary technique)
 - **STRIDE:** Information disclosure
-- **Today:** input PII is detected and logged but the prompt is sent as written. Output and audit entries are redacted (audit item #3).
-- **Planned:** Phase 2: mask PII in the request before it leaves, and restore it in the answer where policy allows (AML.M0012 Encrypt Sensitive Information is the related at-rest control).
+- **Today:** PII the patterns find is masked with placeholders in the prompt and in replayed memories before the model call, per the policy; output and audit entries are redacted too. Values the patterns miss still cross.
+- **Planned:** Phase 2: restore masked values in the answer where policy allows, and apply the same rule to every other exit (AML.M0012 Encrypt Sensitive Information is the related at-rest control).
 
 ### T7. Direct injection and jailbreak by the user
 R3 tries to override the policy or system prompt through their own prompt (E1).
