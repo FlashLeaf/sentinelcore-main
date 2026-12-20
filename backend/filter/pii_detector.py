@@ -53,8 +53,10 @@ class PIIDetector:
         "aadhaar": r'(?<![\d-])(?<!\d\s)[2-9]\d{3}([\s-]?)\d{4}\1\d{4}(?![\s-]?\d)',
         # Five letters, four digits, a letter; the 4th letter names the holder type.
         "pan": r'(?i:\b[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]\b)',
-        # A letter (not Q, X or Z) and seven digits, the first and last not 0.
-        "passport": r'\b[A-PR-WY][1-9]\d{5}[1-9]\b',
+        # A letter (not Q, X or Z) and seven digits, the first and last not 0, written
+        # after the word "passport": alone, that shape is too often an order or build number.
+        "passport": r'(?i:\bpassport(?:\s+(?:no\.?|number|num|is))?\s*[:#.-]?\s*)'
+                    r'(?P<value>[A-PR-WY][1-9]\d{5}[1-9])\b',
         # Bank code, a 0, then the branch code.
         "ifsc": r'\b[A-Z]{4}0[A-Z0-9]{6}\b',
         "phone": r'\b(?:\+?1[-.]?)?\(?\d{3}\)?[-.]?\d{3}[-.]?\d{4}\b',

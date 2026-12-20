@@ -122,7 +122,7 @@ before `phone`, because each pattern runs on the text the earlier ones left:
 |---|---|---|
 | `aadhaar` | 12 digits, first 2-9, optionally `1234 5678 9012` | Verhoeff check digit (`verhoeff_valid`), and never part of a longer number |
 | `pan` | `ABCPE1234F`: 5 letters, 4 digits, a letter | 4th letter must be a holder type (P person, C company, ...) |
-| `passport` | A letter (not Q, X, Z) and 7 digits | none |
+| `passport` | A letter (not Q, X, Z) and 7 digits **after** "passport" | only the number is masked, the word stays |
 | `bank_account` | 9-18 digits **after** "account", "acct" or "a/c" | only the number is masked, the word stays |
 | `ifsc` | `ABCD0123456`: 4 letters, a 0, 6 letters or digits | none |
 
@@ -201,9 +201,9 @@ bypasses in four lines.
    answer is Phase 2 work. And only traffic through `/infer` is masked: someone
    pasting into an AI tool in a browser never passes SentinelCore.
 2. **Patterns guess.** Indian phone numbers written `+91 98765 43210`, and IBANs, are
-   not found, and cards have no Luhn check. A bank account number is found only
-   after an account word. Any letter and 7 digits (an order ID, a build number)
-   is masked as a passport, and 1 in 10 random 12-digit numbers as an Aadhaar.
+   not found, and cards have no Luhn check. Bank account and passport numbers are
+   found only after the word ("account", "passport"), so one written alone is
+   missed. 1 in 10 random 12-digit numbers is masked as an Aadhaar.
 3. **Names need a large optional model.** Without it, name masking is silently off.
 4. **Keyword blocking** is easy to bypass and blocks harmless questions.
 
