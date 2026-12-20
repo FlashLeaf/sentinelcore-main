@@ -33,6 +33,8 @@ def test_the_made_up_aadhaar_has_a_valid_check_digit():
     ("PAN ABCPE1234F", "pan"),
     ("pan: abcpe1234f", "pan"),
     ("passport no. K1234567", "passport"),
+    ("Passport number: K1234567", "passport"),
+    ("my passport is K1234567", "passport"),
     ("IFSC ABCD0123456", "ifsc"),
     ("bank account number 12345678901", "bank_account"),
     ("A/c no: 001234567890123", "bank_account"),
@@ -55,6 +57,9 @@ def test_indian_ids_are_found(detector, text, expected):
     ("code ABCD1123456", "ifsc"),
     # a long number with no account word before it is not called an account
     ("tracking 123456789012345", "bank_account"),
+    # a letter and seven digits are a passport only after the word "passport"
+    ("Order A1234567 shipped", "passport"),
+    ("Version B2023041 build", "passport"),
 ])
 def test_lookalikes_are_not_flagged(detector, text, not_expected):
     assert not_expected not in types_in(detector, text)
