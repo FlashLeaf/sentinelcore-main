@@ -1,9 +1,9 @@
-"""TEE Enclave Context.
+"""TEE enclave context.
 
-Provides a security boundary wrapper for sensitive operations.
-All data processing (encryption, decryption, deletion) happens
-within the enclave context, which verifies TEE attestation before
-releasing encryption keys.
+Records the attestation result and an in-memory log of operations, and builds
+the SHA-256 receipts that deletions return. It is not a security boundary yet:
+the TEE is simulated, so nothing runs in hardware isolation, and the encryption
+key is used whether or not attestation passed.
 """
 import hashlib
 import json
@@ -17,7 +17,7 @@ from backend.timeutil import utc_iso
 
 
 class DeletionProof:
-    """Cryptographic proof that data was deleted inside the TEE."""
+    """SHA-256 receipt of a deletion: which memories were deleted, and when."""
 
     def __init__(self, user_id: str, deleted_ids: list, timestamp: str, attestation_token: str):
         self.user_id = user_id
@@ -49,12 +49,10 @@ class DeletionProof:
 
 
 class EnclaveContext:
-    """Security boundary for sensitive TEE operations.
+    """Attestation result and an in-memory log of enclave operations.
 
-    Wraps all data processing to ensure:
-    1. Attestation is verified before key release
-    2. Operations are audited
-    3. Deletion produces cryptographic proof
+    Nothing waits for attestation yet. With a real TEE, the encryption key would
+    be released only after attestation passed.
     """
 
     def __init__(self, attestation_service: TEEAttestationService):
@@ -64,10 +62,10 @@ class EnclaveContext:
 
     def verify_and_enter(self) -> bool:
         """
-        Verify TEE attestation before allowing sensitive operations.
+        Run attestation and record the result. Nothing is gated on it yet.
 
         Returns:
-            True if attestation passed (or simulated)
+            True only if a real TEE passed attestation; False in simulated mode.
         """
         report = self.attestation.verify_attestation()
         self._verified = report.is_tee

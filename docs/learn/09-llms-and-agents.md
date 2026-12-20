@@ -154,6 +154,13 @@ this is also how you test code that calls a paid API.
    and hardware-protected processing. Fix: the docs now describe what the code does,
    and the simulated TEE says `is_tee: false`. Lesson: in security, an overstated
    claim is a vulnerability, because people rely on it.
+2. **The code kept the claim after the docs dropped it.** FastAPI shows docstrings
+   at `/docs`, and three of them said data was processed or deleted "inside the
+   TEE". The app called itself "Confidential AI", and `demo.py` titled steps
+   "Confidential Inference" and "inside TEE". Fix: they now say what happens, the
+   demo says when the TEE is simulated, and `tests/test_tee_labelling.py` reads the
+   API docs and runs the demo to keep it so. Lesson: docstrings, demo scripts and
+   labels are documentation too, so search the code as well as the docs.
 
 ## Known gaps
 

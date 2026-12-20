@@ -69,7 +69,8 @@ async def lifespan(app: FastAPI):
 # Create FastAPI app
 app = FastAPI(
     title=settings.app_name,
-    description="Confidential AI Framework with Policy-Aware Memory and Transparent Audit",
+    description="A FastAPI gateway in front of an LLM: encrypted stored context, per-policy "
+                "retention and PII rules, and a tamper-evident audit log.",
     version="1.0.0",
     lifespan=lifespan
 )

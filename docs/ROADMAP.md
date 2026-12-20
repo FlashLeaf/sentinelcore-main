@@ -38,7 +38,7 @@ Found while writing the learning guide:
 
 - [x] Key rotation loses every memory if writing `.env` fails after the database commit; save the new key before the data depends on it ([chapter 6](learn/06-encryption-and-keys.md#what-went-wrong-and-the-fix))
 - [x] The `alembic` command fails with `No module named 'backend'`; add `prepend_sys_path` to `alembic.ini` ([chapter 4](learn/04-databases-and-migrations.md#what-went-wrong-and-the-fix))
-- [ ] The `/infer` docstring and `demo.py` step titles still say processing happens inside a TEE
+- [x] The `/infer` docstring and `demo.py` step titles still say processing happens inside a TEE; say what happens instead, there and everywhere else the code made the claim ([chapter 9](learn/09-llms-and-agents.md#what-went-wrong-and-the-fix))
 
 Found while fixing key rotation:
 
