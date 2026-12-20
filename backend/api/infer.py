@@ -53,8 +53,9 @@ async def infer(
     Process inference request with policy enforcement and PII redaction.
 
     The SentinelCore pipeline: scan the prompt for PII, check it against the
-    policy, add the user's memories as context, call the model, redact its
-    answer, store the exchange as an encrypted memory and write an audit entry.
+    policy, add the user's memories as context, mask PII in the prompt and the
+    context, call the model, redact its answer, store the exchange as an
+    encrypted memory and write an audit entry.
     It all runs in the ordinary server process: the TEE is simulated.
     """
     require_known_policy(payload.policy_tag)
