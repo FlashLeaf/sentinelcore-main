@@ -1,12 +1,18 @@
 """The schema is managed by Alembic migrations: a new database is built by them,
 a database made before migrations existed is upgraded in place with its data
 kept, and the models never drift from the migrations."""
+import os
+import shutil
 import sqlite3
+import subprocess
+import sys
 
 import pytest
 from sqlalchemy import create_engine, inspect
 
 from backend.migrations import upgrade_to_head
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # The schema as create_all() made it before migrations (main at dc7997b).
 LEGACY_SCHEMA = """
@@ -94,3 +100,24 @@ def test_models_match_the_migrations(tmp_path):
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
     engine.dispose()
     assert diff == [], f"models and migrations differ; add a migration: {diff}"
+
+
+def test_alembic_command_finds_the_app(tmp_path):
+    """The `alembic` command the docs use (not only `python -m alembic`) can import
+    the app's models, from any directory, even with a space in the path."""
+    alembic = shutil.which("alembic", path=os.path.dirname(sys.executable))
+    if alembic is None:
+        pytest.skip("no alembic command installed next to this Python")
+    checkout = tmp_path / "my projects" / "sentinelcore"
+    shutil.copytree(os.path.join(REPO_ROOT, "backend"), checkout / "backend",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(os.path.join(REPO_ROOT, "alembic.ini"), checkout)
+    env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'cli.db'}"}
+
+    def alembic_run(*args):
+        return subprocess.run([alembic, "-c", str(checkout / "alembic.ini"), *args],
+                              cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120)
+
+    upgrade = alembic_run("upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+    assert "(head)" in alembic_run("current").stdout

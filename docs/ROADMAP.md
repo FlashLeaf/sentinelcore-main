@@ -37,7 +37,7 @@ Out of scope: #14 (real TEE), #17 (HTML dashboard, to be removed), #35 (RAG).
 Found while writing the learning guide:
 
 - [x] Key rotation loses every memory if writing `.env` fails after the database commit; save the new key before the data depends on it ([chapter 6](learn/06-encryption-and-keys.md#what-went-wrong-and-the-fix))
-- [ ] The `alembic` command fails with `No module named 'backend'`; add `prepend_sys_path = .` to `alembic.ini`
+- [x] The `alembic` command fails with `No module named 'backend'`; add `prepend_sys_path` to `alembic.ini` ([chapter 4](learn/04-databases-and-migrations.md#what-went-wrong-and-the-fix))
 - [ ] The `/infer` docstring and `demo.py` step titles still say processing happens inside a TEE
 
 Found while fixing key rotation:
