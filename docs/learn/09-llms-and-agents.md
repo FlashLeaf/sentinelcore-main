@@ -121,7 +121,48 @@ context = self.build_context(memories)
 `build_context` takes the user's **5 most recent** memories. The `query` argument
 is accepted and ignored. There are no embeddings.
 
+**The gateway for agents** (`backend/api/gateway.py`). `/infer` is SentinelCore's
+own API. Agents speak OpenAI's instead, so `POST /v1/chat/completions` accepts the
+same request an agent would send to OpenAI. An agent switches by changing two
+settings: the base URL (`OPENAI_BASE_URL=http://localhost:8000/v1`) and the API key,
+which becomes a SentinelCore login token. The real OpenAI key stays on the server.
+For each request, the gateway:
+
+1. checks the token and the policy (the `X-SentinelCore-Policy` header, else `default`);
+2. refuses it with 403 if a user message contains a blocked keyword;
+3. masks PII in every message's text, the same way `/infer` does;
+4. forwards everything else unchanged (model, tools, options) to `UPSTREAM_BASE_URL`,
+   or answers with a mock model if no `OPENAI_API_KEY` is set;
+5. audits the request: which types were masked, the tool calls the model asked
+   for, and the tool results that are new since the model last spoke (agents
+   resend the whole conversation each time, so older ones were logged already).
+
+Tool calls go back to the agent exactly as the model made them. The gateway sees
+them, but does not judge them yet: that is Phase 2's egress policy (chapter 11).
+
 ## Try it
+
+**The gateway with the OpenAI SDK.** With the server running (chapter 2) and a user
+registered:
+
+```bash
+python - <<'EOF'
+import httpx
+from openai import OpenAI
+base = "http://localhost:8000"
+token = httpx.post(f"{base}/auth/token", data={"username": "YOUR_USER", "password": "YOUR_PASSWORD"}).json()["access_token"]
+client = OpenAI(base_url=f"{base}/v1", api_key=token)
+r = client.chat.completions.create(model="gpt-4o-mini",
+    messages=[{"role": "user", "content": "My Aadhaar is 2345 6789 0124"}])
+print(r.model, "|", r.choices[0].message.content)
+EOF
+```
+
+Without an OpenAI key, the mock model answers `[mock model] My Aadhaar is [AADHAAR]`:
+the number was masked before any model saw it. Then look at the newest
+`chat_completion` entry in `GET /audit_logs` (as admin).
+
+**The fake client.**
 
 See exactly what the model would receive, without an API key. Run from the
 repository root:

@@ -119,6 +119,7 @@ python create_admin.py <user_id>
 |---|---|---|
 | `POST /auth/register`, `POST /auth/token`, `GET /auth/me` | anyone / user | Sign up, log in, current user |
 | `POST /infer` | user | Policy check, model call, output redaction, audit |
+| `POST /v1/chat/completions` | user (token as the API key) | OpenAI-compatible gateway for agents: PII masked before forwarding, tool calls and results audited |
 | `POST /store_memory`, `GET /get_memories/{user_id}` | owner or admin | Store and read encrypted memories |
 | `DELETE /sanitize_user/{user_id}` | owner or admin | Delete a user's memories; returns a SHA-256 deletion receipt |
 | `GET /policies` | anyone | Policy summary |

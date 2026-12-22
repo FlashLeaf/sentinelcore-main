@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
-from backend.api import audit, auth, crypto, infer, memory, policy
+from backend.api import audit, auth, crypto, gateway, infer, memory, policy
 from backend.config import settings
 from backend.database import init_db
 from backend.limiter import limiter
@@ -96,6 +96,7 @@ app.include_router(memory.router)
 app.include_router(audit.router)
 app.include_router(crypto.router)
 app.include_router(policy.router)
+app.include_router(gateway.router)
 
 # Mount dashboard static files (fallback HTML dashboard)
 
