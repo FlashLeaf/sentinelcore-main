@@ -34,16 +34,22 @@ def openai_error(status: int, message: str, error_type: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": {"message": message, "type": error_type}})
 
 
+def upstream_key() -> str | None:
+    """The model API's key: UPSTREAM_API_KEY, else OPENAI_API_KEY."""
+    return settings.upstream_api_key or settings.openai_api_key
+
+
 async def call_upstream(payload: dict) -> tuple[int, dict]:
     """Send the request to the real model API and return (status, JSON body)."""
-    if not settings.openai_api_key:
+    key = upstream_key()
+    if not key:
         return 200, _mock_completion(payload)
     try:
         async with httpx.AsyncClient(timeout=UPSTREAM_TIMEOUT_SECONDS) as client:
             r = await client.post(
                 f"{settings.upstream_base_url.rstrip('/')}/chat/completions",
                 json=payload,
-                headers={"Authorization": f"Bearer {settings.openai_api_key}"},
+                headers={"Authorization": f"Bearer {key}"},
             )
     except httpx.HTTPError as e:
         return 502, {"error": {"message": f"Model API unreachable: {type(e).__name__}", "type": "upstream_error"}}
@@ -55,7 +61,7 @@ async def call_upstream(payload: dict) -> tuple[int, dict]:
 
 
 def _mock_completion(payload: dict) -> dict:
-    """Without an OpenAI key, echo the last user message, as /infer's mock model does."""
+    """Without an upstream key, echo the last user message, as /infer's mock model does."""
     last_user = next((m for m in reversed(payload["messages"]) if m.get("role") == "user"), {})
     return {
         "id": f"chatcmpl-mock-{uuid.uuid4().hex[:12]}",

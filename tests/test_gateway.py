@@ -168,6 +168,7 @@ def test_streaming_is_refused_for_now(test_client, headers, upstream):
 def test_without_an_openai_key_a_mock_model_answers(test_client, headers, monkeypatch):
     from backend.config import settings
     monkeypatch.setattr(settings, "openai_api_key", None)
+    monkeypatch.setattr(settings, "upstream_api_key", None)
     r = chat(test_client, headers, [{"role": "user", "content": f"Aadhaar {AADHAAR}"}])
     assert r.status_code == 200
     data = r.json()
@@ -186,3 +187,41 @@ def test_the_official_openai_client_works_unchanged(test_client, headers, upstre
 
     assert reply.choices[0].message.content == "ok"
     assert AADHAAR not in json.dumps(upstream[0][-1])
+
+
+@pytest.mark.parametrize("upstream_key, openai_key, expected", [
+    ("sk-or-upstream", None, "sk-or-upstream"),
+    ("sk-or-upstream", "sk-openai", "sk-or-upstream"),
+    (None, "sk-openai", "sk-openai"),
+    (None, None, None),
+])
+def test_the_upstream_key_falls_back_to_the_openai_key(monkeypatch, upstream_key, openai_key, expected):
+    """UPSTREAM_API_KEY names the key for any provider (OpenRouter, a local server);
+    OPENAI_API_KEY still works on its own."""
+    from backend.api import gateway
+    from backend.config import settings
+    monkeypatch.setattr(settings, "upstream_api_key", upstream_key, raising=False)
+    monkeypatch.setattr(settings, "openai_api_key", openai_key)
+    assert gateway.upstream_key() == expected
+
+
+def test_the_upstream_key_is_sent_to_the_upstream(test_client, headers, monkeypatch):
+    import httpx
+
+    from backend.api import gateway
+    from backend.config import settings
+    monkeypatch.setattr(settings, "upstream_api_key", "sk-or-upstream", raising=False)
+    monkeypatch.setattr(settings, "upstream_base_url", "https://upstream.test/api/v1")
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json=completion("ok"))
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(gateway.httpx, "AsyncClient",
+                        lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw))
+    r = chat(test_client, headers, [{"role": "user", "content": "Hi"}])
+    assert r.status_code == 200, r.text
+    assert str(seen[0].url) == "https://upstream.test/api/v1/chat/completions"
+    assert seen[0].headers["authorization"] == "Bearer sk-or-upstream"

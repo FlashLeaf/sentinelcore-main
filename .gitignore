@@ -88,3 +88,4 @@ dmypy.json
 # Project specific
 sentinelcore.db
 test_*.db
+runs/

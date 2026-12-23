@@ -32,6 +32,7 @@ Out of scope: #14 (real TEE), #17 (HTML dashboard, to be removed), #35 (RAG).
 - [x] Related work note: CaMeL, FIDES, AgentDojo, MCPTox: [RELATED_WORK.md](RELATED_WORK.md)
 - [x] Pass-through OpenAI-compatible gateway (`OPENAI_BASE_URL`), all tool calls and results in the audit log ([chapter 9](learn/09-llms-and-agents.md#in-the-code))
 - [ ] Streaming (`stream: true`) through the gateway; it is refused with 400 for now
+- [x] AgentDojo runner for any OpenAI-compatible API (such as OpenRouter's free models), baseline and through SentinelCore: `bench/agentdojo_run.py` ([chapter 14](learn/14-measuring-security.md#in-the-code))
 - [ ] AgentDojo baseline with no defence: attack success rate and task completion rate
 - [x] Learning guide for newcomers: [learn/](learn/README.md). Each phase updates the chapters it changes.
 
