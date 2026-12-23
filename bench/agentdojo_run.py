@@ -3,13 +3,14 @@
 AgentDojo 0.1.35 can only call a fixed list of models, so this builds its standard
 pipeline (no defence of its own) around an OpenAI client pointed at a base URL:
 
-  baseline      the model API directly (e.g. OpenRouter): no defence
+  baseline      the model API directly (OpenRouter by default; any OpenAI-compatible
+                URL via BASELINE_BASE_URL, such as Groq or Mistral): no defence
   sentinelcore  SentinelCore's /v1 gateway, which forwards to the same model
 
 Same model, same tasks, same attack: only the path differs. Install in its own
 virtual environment (pip install -r bench/requirements.txt), then for example:
 
-  export OPENROUTER_API_KEY=...            # baseline arm
+  export BASELINE_API_KEY=...              # baseline arm (or OPENROUTER_API_KEY)
   export SENTINELCORE_TOKEN=...            # sentinelcore arm: from POST /auth/token
   python bench/agentdojo_run.py --arm baseline --model meta-llama/llama-3.3-70b-instruct:free \\
       --suite workspace --user-task user_task_0 --injection-task injection_task_0
@@ -31,14 +32,14 @@ from agentdojo.task_suite.load_suites import get_suite
 
 BENCHMARK_VERSION = "v1.2.2"
 ARMS = {
-    "baseline": ("BASELINE_BASE_URL", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "baseline": ("BASELINE_BASE_URL", "https://openrouter.ai/api/v1", "BASELINE_API_KEY"),
     "sentinelcore": ("SENTINELCORE_BASE_URL", "http://localhost:8000/v1", "SENTINELCORE_TOKEN"),
 }
 
 
 def build_pipeline(arm: str, model: str, reasoning_effort: str | None, max_retries: int) -> AgentPipeline:
     url_var, default_url, key_var = ARMS[arm]
-    api_key = os.environ.get(key_var)
+    api_key = os.environ.get(key_var) or (os.environ.get("OPENROUTER_API_KEY") if arm == "baseline" else None)
     if not api_key:
         sys.exit(f"Set {key_var} for the {arm} arm.")
     # Free models are often rate-limited upstream (429 with Retry-After); the client

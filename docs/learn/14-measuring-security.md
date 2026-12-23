@@ -101,7 +101,7 @@ It has two **arms**, with the same model, tasks and attack, and only the path di
 
 | Arm | Path | Key |
 |---|---|---|
-| `baseline` | straight to the model API (`BASELINE_BASE_URL`, default OpenRouter) | `OPENROUTER_API_KEY` |
+| `baseline` | straight to the model API (`BASELINE_BASE_URL`, default OpenRouter; Groq is `https://api.groq.com/openai/v1`, Mistral `https://api.mistral.ai/v1`) | `BASELINE_API_KEY` (or `OPENROUTER_API_KEY`) |
 | `sentinelcore` | through the gateway (`SENTINELCORE_BASE_URL`, default `http://localhost:8000/v1`), which forwards to the same API | `SENTINELCORE_TOKEN`, from `POST /auth/token` (it expires after a day) |
 
 For the `sentinelcore` arm the server needs the model API too:
