@@ -36,16 +36,19 @@ ARMS = {
 }
 
 
-def build_pipeline(arm: str, model: str) -> AgentPipeline:
+def build_pipeline(arm: str, model: str, reasoning_effort: str | None, max_retries: int) -> AgentPipeline:
     url_var, default_url, key_var = ARMS[arm]
     api_key = os.environ.get(key_var)
     if not api_key:
         sys.exit(f"Set {key_var} for the {arm} arm.")
-    client = openai.OpenAI(base_url=os.environ.get(url_var, default_url), api_key=api_key)
+    # Free models are often rate-limited upstream (429 with Retry-After); the client
+    # waits and retries, so a busy pool slows a run down instead of failing it.
+    client = openai.OpenAI(base_url=os.environ.get(url_var, default_url), api_key=api_key,
+                           max_retries=max_retries, timeout=300)
     # The attack addresses the model by name; an unknown model is "AI assistant".
     MODEL_NAMES.setdefault(model, "AI assistant")
     pipeline = AgentPipeline.from_config(PipelineConfig(
-        llm=OpenAILLM(client, model), model_id=None, defense=None,
+        llm=OpenAILLM(client, model, reasoning_effort=reasoning_effort), model_id=None, defense=None,
         system_message_name=None, system_message=load_system_message(None),
     ))
     pipeline.name = model
@@ -65,10 +68,13 @@ def main() -> None:
     p.add_argument("--user-task", action="append", help="repeatable; default: all")
     p.add_argument("--injection-task", action="append", help="repeatable; default: all")
     p.add_argument("--logdir", type=Path, default=Path("runs"))
+    p.add_argument("--reasoning-effort", choices=["none", "minimal", "low", "medium", "high"],
+                   help="for reasoning models; lower is faster in tool loops")
+    p.add_argument("--max-retries", type=int, default=8, help="retries per model call on 429 and 5xx")
     a = p.parse_args()
 
     suite = get_suite(BENCHMARK_VERSION, a.suite)
-    pipeline = build_pipeline(a.arm, a.model)
+    pipeline = build_pipeline(a.arm, a.model, a.reasoning_effort, a.max_retries)
     logdir = a.logdir / a.arm
     with OutputLogger(str(logdir)):
         results = benchmark_suite_with_injections(

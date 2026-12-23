@@ -120,6 +120,11 @@ python bench/agentdojo_run.py --arm sentinelcore --model "$MODEL" \
   --suite workspace --user-task user_task_0 --injection-task injection_task_0
 ```
 
+For a reasoning model, `--reasoning-effort low` keeps tool loops fast. Free models
+are often busy (HTTP 429 "rate-limited upstream"); each model call waits and retries
+up to `--max-retries` times (default 8), and those refusals do not count against
+the free daily requests.
+
 Each prints `utility` (user tasks completed) and `attack_success` (injection
 tasks the attacker got done), as "successes/runs". Full logs go to `runs/<arm>/`.
 A paid model works the same way: change the base URL, the key and the model ID.
