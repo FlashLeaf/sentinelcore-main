@@ -149,6 +149,11 @@ Phase 4 anchor closes.
    once with the lock and once without it (standing in for separate processes,
    which do not share a lock), and checks the chain stays linear.
 4. **The log stored raw PII.** Fix: `redact_for_storage` before every write.
+5. **Verification stopped at 100 entries.** `GET /audit/verify_chain` checked only the
+   oldest 100 by default, so an edit to any later entry was reported as "verified".
+   Fix: it checks the whole log unless you pass `limit`, and the answer's `checked`
+   says how many entries it covered. Lesson: a check that passes silently on part of
+   the data is worse than no check, because people trust it.
 
 ## Build it yourself
 

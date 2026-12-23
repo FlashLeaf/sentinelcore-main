@@ -20,7 +20,7 @@ router = APIRouter(tags=["audit"])
 @router.get("/audit_logs")
 async def get_audit_logs(
     user_id: str | None = None,
-    limit: int = Query(default=100, le=1000),
+    limit: int = Query(default=100, ge=1, le=1000),
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
@@ -100,13 +100,16 @@ async def get_audit_stats(
 
 @router.get("/audit/verify_chain")
 async def verify_audit_chain(
-    limit: int = Query(default=100, le=1000),
+    limit: int | None = Query(default=None, ge=1),
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     """
     Verify the audit log hash chain: recompute every entry's hash from its
     stored fields and check each link to the previous entry.
+
+    Checks the whole log unless `limit` is given; then only the oldest `limit`
+    entries are checked, and `checked` in the answer says how many.
     """
     return verify_chain(db, limit=limit)
 
