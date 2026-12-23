@@ -204,13 +204,25 @@ and start the server. It refuses and explains why. Restore `.env.bak`.
    `generate_key.py` makes `.env` readable only by its owner, so the usual setup
    (`cp .env.example .env` gives a file everyone can read) ends up private too.
    Tests check the permissions after rotation and after `generate_key.py`.
+6. **A memory written during a rotation became unreadable.** Rotation lists the
+   memories, re-encrypts them and only then switches key, and another process kept
+   the old key for good. A memory written in between, or by that other process, was
+   encrypted with a key nothing used any more, and every later rotation then
+   refused to run, because one memory could not be decrypted. Fix: rotation holds
+   a lock that every read and write of memories waits for, and a process whose key
+   no longer opens the database loads the current one from `.env` first
+   (`tests/test_rotation_writers.py`).
 
 ## Known gaps
 
 These are real weaknesses in the current code. Each is a good exercise.
 
-1. **One process only.** The running process switches keys, but a second worker
-   process would keep the old one. Run a single worker, or move to KMS.
+1. **Several processes are safe only between writes.** Before each read or write,
+   a process checks that its key still opens the database, and loads the new one
+   from `.env` if another process rotated it. A write that starts just before
+   another process commits its rotation can still use the old key; closing that
+   needs a database lock shared by every process. Until then, run a single worker
+   while rotating, or move to KMS.
 2. **No associated data.** A ciphertext copied into another user's row decrypts
    without error. Passing the user ID as associated data would stop that.
 3. **The key sits next to the data.** Whoever can read `.env` and the database

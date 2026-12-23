@@ -13,6 +13,21 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV_FILE = os.getenv("SENTINELCORE_ENV_FILE", os.path.join(REPO_ROOT, ".env"))
 
 
+def read_env_values(path: str) -> dict[str, str]:
+    """The NAME=value lines of the .env file at `path` (missing file: none)."""
+    try:
+        with open(path) as f:
+            lines = f.read().splitlines()
+    except FileNotFoundError:
+        return {}
+    values = {}
+    for line in lines:
+        name, sep, value = line.partition("=")
+        if sep and not name.lstrip().startswith("#"):
+            values[name.strip()] = value.strip()
+    return values
+
+
 def update_env_file(path: str, changes: dict[str, str | None]) -> None:
     """Set each variable in `changes` in the .env file at `path`, or remove it
     when its value is None, keeping every other line.

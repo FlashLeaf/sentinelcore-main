@@ -50,68 +50,72 @@ async def rotate_key(
                    ".env on restart; the rotated key would be lost. Move the key into .env first."
         )
 
-    old_key = settings.database_encryption_key
-    old_crypto = MemoryCrypto(old_key)
-    memories = db.query(Memory).all()
+    # Reads and writes of memories wait while this runs, so none is written with
+    # the old key after the memories have been listed.
+    with memory_store.key_lock:
+        memory_store.ensure_current_key(db)   # another process may have rotated first
+        old_key = settings.database_encryption_key
+        old_crypto = MemoryCrypto(old_key)
+        memories = db.query(Memory).all()
 
-    plaintexts = {}
-    for mem in memories:
+        plaintexts = {}
+        for mem in memories:
+            try:
+                plaintexts[mem.id] = old_crypto.decrypt(mem.content_encrypted)
+            except Exception as e:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Key rotation aborted: memory {mem.id} cannot be decrypted. Nothing was changed."
+                ) from e
+
+        new_key = MemoryCrypto.generate_key()
+        new_crypto = MemoryCrypto(new_key)
         try:
-            plaintexts[mem.id] = old_crypto.decrypt(mem.content_encrypted)
+            # Writing the old key too keeps .env right even if an earlier rotation
+            # never finished updating it.
+            update_env_file(env_path, {KEY_NAME: old_key, PENDING_KEY_NAME: new_key})
         except Exception as e:
             raise HTTPException(
                 status_code=500,
-                detail=f"Key rotation aborted: memory {mem.id} cannot be decrypted. Nothing was changed."
+                detail=f"Key rotation failed, nothing was changed: cannot save the new key to .env: {e}"
             ) from e
 
-    new_key = MemoryCrypto.generate_key()
-    new_crypto = MemoryCrypto(new_key)
-    try:
-        # Writing the old key too keeps .env right even if an earlier rotation
-        # never finished updating it.
-        update_env_file(env_path, {KEY_NAME: old_key, PENDING_KEY_NAME: new_key})
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Key rotation failed, nothing was changed: cannot save the new key to .env: {e}"
-        ) from e
-
-    try:
-        for mem in memories:
-            mem.content_encrypted, _ = new_crypto.encrypt(plaintexts[mem.id])
-        set_key_check(db, new_crypto)
-        db.commit()
-    except Exception as e:
-        db.rollback()
-        # A commit that reports an error has usually not reached the database
-        # (with a network database it may have), so ask the data which key it uses.
         try:
-            key_in_use = settle_pending_key(db, env_path, old_key, new_key)
-        except Exception:
-            raise HTTPException(
-                status_code=500,
-                detail="Key rotation failed, and which key the database now uses could not be "
-                       "checked. Restart SentinelCore before using it: at startup it keeps "
-                       "whichever key the data uses."
-            ) from e
-        if key_in_use == old_key:
-            raise HTTPException(
-                status_code=500, detail=f"Key rotation failed, nothing was changed: {e}"
-            ) from e
+            for mem in memories:
+                mem.content_encrypted, _ = new_crypto.encrypt(plaintexts[mem.id])
+            set_key_check(db, new_crypto)
+            db.commit()
+        except Exception as e:
+            db.rollback()
+            # A commit that reports an error has usually not reached the database
+            # (with a network database it may have), so ask the data which key it uses.
+            try:
+                key_in_use = settle_pending_key(db, env_path, old_key, new_key)
+            except Exception:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Key rotation failed, and which key the database now uses could not be "
+                           "checked. Restart SentinelCore before using it: at startup it keeps "
+                           "whichever key the data uses."
+                ) from e
+            if key_in_use == old_key:
+                raise HTTPException(
+                    status_code=500, detail=f"Key rotation failed, nothing was changed: {e}"
+                ) from e
 
-    memory_store.use_key(new_key)
+        memory_store.use_key(new_key)
 
-    result = {
-        "status": "success",
-        "message": "Key rotated successfully",
-        "memories_reencrypted": len(memories)
-    }
-    try:
-        update_env_file(env_path, {KEY_NAME: new_key, PENDING_KEY_NAME: None})
-    except Exception as e:
-        result["warning"] = (
-            f"The data now uses the new key, which is saved in .env as {PENDING_KEY_NAME}, "
-            f"but making it {KEY_NAME} failed: {e}. The next start finishes this. "
-            "Until then, do not edit those lines in .env."
-        )
-    return result
+        result = {
+            "status": "success",
+            "message": "Key rotated successfully",
+            "memories_reencrypted": len(memories)
+        }
+        try:
+            update_env_file(env_path, {KEY_NAME: new_key, PENDING_KEY_NAME: None})
+        except Exception as e:
+            result["warning"] = (
+                f"The data now uses the new key, which is saved in .env as {PENDING_KEY_NAME}, "
+                f"but making it {KEY_NAME} failed: {e}. The next start finishes this. "
+                "Until then, do not edit those lines in .env."
+            )
+        return result
