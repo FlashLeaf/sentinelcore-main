@@ -1,0 +1,22 @@
+{
+  "version": "2.0",
+  "policies": {
+    "default": {
+      "ttl_hours": 24,
+      "redaction_rules": {
+        "email": false,
+        "ssn": false,
+        "phone": false,
+        "credit_card": false,
+        "person_names": false,
+        "ip_address": false,
+        "aadhaar": false,
+        "pan": false,
+        "passport": false,
+        "bank_account": false,
+        "ifsc": false
+      },
+      "blocked_keywords": []
+    }
+  }
+}
