@@ -106,6 +106,12 @@ streamlit run dashboard/streamlit_app.py
 
 Dashboard will be available at: `http://localhost:8501`
 
+Run the masking demo (no OpenAI key needed). It sends a fake Aadhaar through the
+OpenAI-compatible gateway and shows the masked reply and the audit entry:
+```bash
+python demo_gateway.py    # set DEMO_ADMIN_USER and DEMO_ADMIN_PASSWORD to see the audit entry
+```
+
 ### Creating an Admin
 
 Sign-up through the API or dashboard always creates a regular user. Create admins on the server:
