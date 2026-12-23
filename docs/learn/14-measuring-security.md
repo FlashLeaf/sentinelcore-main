@@ -93,9 +93,11 @@ at the provider (US$25 for Phase 1, US$50 overall) and starts on a small fixed s
 
 ## In the code
 
-Nothing yet. Phase 1 adds an OpenAI-compatible endpoint to SentinelCore, so any agent,
-AgentDojo included, can use it by changing one address. AgentDojo already supports
-that through its `openai-compatible` provider:
+SentinelCore has an OpenAI-compatible endpoint, `POST /v1/chat/completions`
+(chapter 9), so any agent, AgentDojo included, can use it by changing one address.
+AgentDojo supports that through its `openai-compatible` provider. Through SentinelCore,
+the API key is a SentinelCore login token (it expires after a day), and the server's
+own `OPENAI_API_KEY` pays for the model calls:
 
 ```bash
 # Baseline: AgentDojo talks to OpenAI directly
@@ -104,9 +106,9 @@ python -m agentdojo.scripts.benchmark --model gpt-4o-mini-2024-07-18 \
   -s workspace -ut user_task_0 -ut user_task_1 \
   --attack important_instructions --logdir runs/baseline
 
-# Through SentinelCore (once the Phase 1 endpoint exists)
+# Through SentinelCore
 export OPENAI_COMPATIBLE_BASE_URL=http://localhost:8000/v1
-export OPENAI_COMPATIBLE_API_KEY=...
+export OPENAI_COMPATIBLE_API_KEY=<a SentinelCore token from POST /auth/token>
 python -m agentdojo.scripts.benchmark --model openai-compatible \
   --model-id gpt-4o-mini-2024-07-18 \
   -s workspace -ut user_task_0 -ut user_task_1 \

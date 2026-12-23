@@ -47,6 +47,8 @@ class Settings(BaseSettings):
 
     # LLM Configuration
     openai_api_key: str | None = None
+    # Where the /v1 gateway forwards chat completions (any OpenAI-compatible API)
+    upstream_base_url: str = "https://api.openai.com/v1"
     vllm_endpoint: str = "http://localhost:8000/v1"
 
     # Policy Configuration

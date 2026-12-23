@@ -55,7 +55,7 @@ allow. This is called **information-flow control** (chapter 11).
 
 | Today (after Phase 0) | Next (Phases 1 to 5) |
 |---|---|
-| A FastAPI server in front of a model, with logins and roles | A gateway any agent can use by changing one setting (`OPENAI_BASE_URL`) |
+| A FastAPI server in front of a model, with logins and roles, and an OpenAI-compatible gateway (`OPENAI_BASE_URL`) that masks and audits agent traffic | Streaming, and every tool call judged by policy, not only logged |
 | Stored memory encrypted with AES-256-GCM | Every tool call and tool result passes through it and is logged |
 | Named policies that set retention, PII redaction and blocked keywords | Data labelled by source and sensitivity; an egress policy on every exit |
 | PII masked in prompts and replayed memories before the model sees them, and in answers and logs | PII restored in answers where policy allows; every exit governed, not only the model |
