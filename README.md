@@ -82,9 +82,20 @@ Python 3.11 to 3.13.
    existing encryption key (use key rotation to change it), and on Linux and macOS it
    makes `.env` readable only by you.
 
-   With Docker, the image contains no `.env`. Pass the keys at run time, for example
-   `docker compose --env-file .env up`, which fills `DATABASE_ENCRYPTION_KEY` and
-   `SECRET_KEY` in `docker-compose.yml`.
+   With Docker, the image contains no `.env`. Pass the keys at run time, together with a
+   database password of your own (keep it out of `.env`: the server rejects keys it
+   does not know):
+
+   ```bash
+   POSTGRES_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')" \
+     docker compose --env-file .env up
+   ```
+
+   Compose refuses to start if `POSTGRES_PASSWORD`, `DATABASE_ENCRYPTION_KEY` or
+   `SECRET_KEY` is missing. Only the API (port 8000) is published to other machines;
+   PostgreSQL listens on `127.0.0.1:5432` for local tools such as `psql` or pgAdmin.
+   Keep the same `POSTGRES_PASSWORD` for later runs: the database volume keeps the
+   password it was created with.
 
 4. **Database schema:** the server applies any pending migrations (Alembic, in
    `backend/migrations/`) at startup, so there is nothing to run by hand. A database made

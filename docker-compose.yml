@@ -1,4 +1,9 @@
-version: '3.8'
+# Passwords and keys come from the environment or a .env file next to this one
+# (docker compose reads it). Compose refuses to start if one is missing:
+#   POSTGRES_PASSWORD, DATABASE_ENCRYPTION_KEY, SECRET_KEY
+# Only the API is published to other machines. PostgreSQL is reachable by the
+# API over the compose network and, for local tools such as psql or pgAdmin,
+# on 127.0.0.1:5432 only.
 
 services:
   # SentinelCore Backend
@@ -7,10 +12,12 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql://sentinelcore:password@postgres:5432/sentinelcore
-      - DATABASE_ENCRYPTION_KEY=${DATABASE_ENCRYPTION_KEY}
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - SECRET_KEY=${SECRET_KEY}
+      - DATABASE_URL=postgresql://sentinelcore:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/sentinelcore
+      - DATABASE_ENCRYPTION_KEY=${DATABASE_ENCRYPTION_KEY:?set DATABASE_ENCRYPTION_KEY (python generate_key.py)}
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY (python generate_key.py)}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - UPSTREAM_BASE_URL=${UPSTREAM_BASE_URL:-https://api.openai.com/v1}
+      - UPSTREAM_API_KEY=${UPSTREAM_API_KEY:-}
     depends_on:
       - postgres
     volumes:
@@ -24,7 +31,7 @@ services:
     image: postgres:15-alpine
     environment:
       - POSTGRES_USER=sentinelcore
-      - POSTGRES_PASSWORD=password
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       - POSTGRES_DB=sentinelcore
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -32,19 +39,7 @@ services:
       - sentinelcore-network
     restart: unless-stopped
     ports:
-      - "5432:5432"
-
-  # Optional: pgAdmin for database management
-  pgadmin:
-    image: dpage/pgadmin4:latest
-    environment:
-      - PGADMIN_DEFAULT_EMAIL=admin@sentinelcore.local
-      - PGADMIN_DEFAULT_PASSWORD=admin
-    ports:
-      - "5050:80"
-    networks:
-      - sentinelcore-network
-    restart: unless-stopped
+      - "127.0.0.1:5432:5432"
 
 networks:
   sentinelcore-network:
