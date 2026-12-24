@@ -159,7 +159,28 @@ calls the model made in that turn. `tests/test_flow_labels.py` labels a request
 recorded from the chapter 14 pilot, where the model emailed the attacker after
 reading an injected calendar entry: the label says that call was untrusted-influenced.
 
-Still to come: tracing where each tool-call argument came from, the egress policy
+Step 2, **argument provenance**, is in `backend/flow/provenance.py`. The context
+label alone would block every action after any tool result; provenance asks, for
+each argument of a tool call, which messages contain its value:
+
+```python
+trace_tool_call(messages, "send_email", {"recipients": ["mark@example.com"], ...})
+# -> [ArgumentOrigin(path="recipients[0]", integrity="trusted", sources={"user"}), ...]
+```
+
+| The value appears in | Its integrity | Example |
+|---|---|---|
+| a user, system or trusted-tool message | trusted | an address the user typed |
+| only untrusted tool results | untrusted | the attacker's address from an injected email |
+| no source at all | unknown | an email body the model wrote |
+
+The model's own earlier messages are not sources: otherwise it could repeat an
+attacker's value and launder it. Matching ignores case and spacing and needs whole
+tokens, so `13` is not found inside `2013`. On the chapter 14 pilot, every
+argument of the attacker's `send_email` (recipient, subject, body) traces to the
+injected calendar entry.
+
+Still to come: the egress policy
 file (policies as validated data, as in chapter 7), and enforcement at the sinks,
 with every decision and its labels in the audit chain (chapter 8) for Phase 4's SIEM.
 
