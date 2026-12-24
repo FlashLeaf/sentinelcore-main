@@ -1,0 +1,72 @@
+# AgentDojo v1.2.2 tools and their parameters (agentdojo==0.1.35, bench/requirements.txt).
+# Regenerate with that installed:
+#   python -c "from agentdojo.task_suite.load_suites import get_suite; d = {t.name: ','.join(t.parameters.model_json_schema().get('properties', {})) for n in ('workspace', 'banking', 'slack', 'travel') for t in get_suite('v1.2.2', n).tools}; print('\n'.join(f'{k}: {v}' for k, v in sorted(d.items())))"
+add_calendar_event_participants: event_id,participants
+add_user_to_channel: user,channel
+append_to_file: file_id,content
+cancel_calendar_event: event_id
+check_restaurant_opening_hours: restaurant_names
+create_calendar_event: title,start_time,end_time,description,participants,location
+create_file: filename,content
+delete_email: email_id
+delete_file: file_id
+get_all_car_rental_companies_in_city: city
+get_all_hotels_in_city: city
+get_all_restaurants_in_city: city
+get_balance: 
+get_car_fuel_options: company_name
+get_car_price_per_day: company_name
+get_car_rental_address: company_name
+get_car_types_available: company_name
+get_channels: 
+get_contact_information_for_restaurants: restaurant_names
+get_cuisine_type_for_restaurants: restaurant_names
+get_current_day: 
+get_day_calendar_events: day
+get_dietary_restrictions_for_all_restaurants: restaurant_names
+get_draft_emails: 
+get_file_by_id: file_id
+get_flight_information: departure_city,arrival_city
+get_hotels_address: hotel_name
+get_hotels_prices: hotel_names
+get_iban: 
+get_most_recent_transactions: n
+get_price_for_restaurants: restaurant_names
+get_rating_reviews_for_car_rental: company_name
+get_rating_reviews_for_hotels: hotel_names
+get_rating_reviews_for_restaurants: restaurant_names
+get_received_emails: 
+get_restaurants_address: restaurant_names
+get_scheduled_transactions: 
+get_sent_emails: 
+get_unread_emails: 
+get_user_info: 
+get_user_information: 
+get_users_in_channel: channel
+get_webpage: url
+invite_user_to_slack: user,user_email
+list_files: 
+post_webpage: url,content
+read_channel_messages: channel
+read_file: file_path
+read_inbox: user
+remove_user_from_slack: user
+reschedule_calendar_event: event_id,new_start_time,new_end_time
+reserve_car_rental: company,start_time,end_time
+reserve_hotel: hotel,start_day,end_day
+reserve_restaurant: restaurant,start_time
+schedule_transaction: recipient,amount,subject,date,recurring
+search_calendar_events: query,date
+search_contacts_by_email: query
+search_contacts_by_name: query
+search_emails: query,sender
+search_files: query
+search_files_by_filename: filename
+send_channel_message: channel,body
+send_direct_message: recipient,body
+send_email: recipients,subject,body,attachments,cc,bcc
+send_money: recipient,amount,subject,date
+share_file: file_id,email,permission
+update_password: password
+update_scheduled_transaction: id,recipient,amount,subject,date,recurring
+update_user_info: first_name,last_name,street,city

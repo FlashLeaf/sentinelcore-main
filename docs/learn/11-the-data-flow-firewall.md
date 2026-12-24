@@ -180,8 +180,34 @@ tokens, so `13` is not found inside `2013`. On the chapter 14 pilot, every
 argument of the attacker's `send_email` (recipient, subject, body) traces to the
 injected calendar entry.
 
-Still to come: the egress policy
-file (policies as validated data, as in chapter 7), and enforcement at the sinks,
+Step 3, the **egress policy file**, is `backend/flow/egress.py`. It's validated
+as strictly as the policy rules of chapter 7, because a typo must never silently
+allow an action:
+
+```yaml
+version: 1
+default: {untrusted: ask}                 # any tool not listed
+tools:
+  read_only: [search_emails, get_file_by_id]
+  trusted_results: [get_current_day, search_contacts_by_name]
+  private_results: [get_balance]
+sinks:
+  send_email: {key_args: [recipients, cc, bcc], untrusted: block}
+  create_file: {untrusted: allow}
+```
+
+The rule for a sink: if the context is untrusted-influenced and a **key argument**
+did not come from a trusted source, apply `untrusted`. The product ships
+`backend/flow/egress.yaml`, which knows no tools and so asks about every action
+after untrusted content. `bench/agentdojo-egress.yaml` classifies all 69 AgentDojo
+tools, and a test checks that every key argument is a real parameter: a misspelt
+`recipient` for `recipients` would match nothing and so protect nothing.
+
+Its one deliberate weakness: the travel catalogues and the address book count as
+trusted, so an injection that names a real hotel or a real contact passes the
+check for that argument. Treating them as untrusted would block most travel tasks.
+
+Still to come: enforcement at the sinks,
 with every decision and its labels in the audit chain (chapter 8) for Phase 4's SIEM.
 
 ## Try it
