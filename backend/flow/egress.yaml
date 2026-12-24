@@ -1,0 +1,11 @@
+# SentinelCore's default egress policy: knows no tools, so it assumes the worst.
+# Any tool call made after the conversation read untrusted content gets "ask",
+# which the gateway treats as a refusal (it has no screen to ask on).
+# Copy this file and list your own tools; bench/agentdojo-egress.yaml is an example.
+version: 1
+default: {untrusted: ask}
+tools:
+  read_only: []
+  trusted_results: []
+  private_results: []
+sinks: {}
