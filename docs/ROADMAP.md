@@ -50,6 +50,13 @@ Requested by the owner:
 - [x] Find and mask Indian identity and bank numbers: Aadhaar (with its Verhoeff check digit), PAN, passport, bank account, IFSC ([chapter 7](learn/07-policies-and-pii.md#in-the-code))
 - [x] Mask PII in the prompt and in replayed memories before the model call, so it never reaches the provider ([chapter 7](learn/07-policies-and-pii.md#in-the-code))
 
+Found in the code review of 23 December 2026:
+
+- [x] `docker-compose.yml` published PostgreSQL (password `password`) and pgAdmin (`admin`/`admin`) to every network; the password now comes from `POSTGRES_PASSWORD`, compose refuses to start without it, and only the API is published
+- [ ] Key rotation can strand a memory stored while it runs, encrypted with the old key
+- [ ] `/audit/verify_chain` checks only the oldest 100 entries by default
+- [ ] Policy rules load from a path relative to the start-up folder, and a missing file silently falls back to one built-in policy
+
 ## Phase 2: data-flow labels and egress policy (weeks 4-6)
 
 - [ ] Label content by source (user, trusted tool, untrusted tool result) and sensitivity
