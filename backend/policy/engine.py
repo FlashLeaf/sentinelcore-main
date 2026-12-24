@@ -2,11 +2,13 @@
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 import yaml
 
 from backend.config import settings
+from backend.env_file import REPO_ROOT
 from backend.policy.schema import validate_rules
 
 _SEPARATORS = re.compile(r"[\s_\-]+")
@@ -53,14 +55,19 @@ class PolicyEngine:
         Initialize policy engine with rules.
 
         Args:
-            rules_path: Path to policy rules JSON/YAML file (optional)
+            rules_path: Path to policy rules JSON/YAML file (optional). A relative
+                path is read from the repository root, not the current folder.
+                Without one, the built-in default policy is used.
         """
-        self.rules_path = Path(rules_path) if rules_path else None
+        path = Path(rules_path) if rules_path else None
+        if path is not None and not path.is_absolute():
+            path = Path(REPO_ROOT) / path
+        self.rules_path = path
         self.rules = self._load_rules()
 
     def _load_rules(self) -> dict:
         """Load policy rules from JSON or YAML file."""
-        if not self.rules_path or not self.rules_path.exists():
+        if self.rules_path is None:
             return {
                 "version": "2.0",
                 "policies": {
@@ -68,6 +75,13 @@ class PolicyEngine:
                 }
             }
 
+        if not self.rules_path.exists():
+            # Never fall back to the built-in policy: the named policies would vanish
+            # silently, and a later PUT /policies would write the file elsewhere.
+            raise FileNotFoundError(
+                f"Policy rules file not found: {self.rules_path}. "
+                "Set POLICY_RULES_PATH to an existing rules file."
+            )
         with open(self.rules_path) as f:
             content = f.read()
 
@@ -203,7 +217,10 @@ class PolicyEngine:
 
 # Global instance
 
-policy_engine = PolicyEngine(settings.policy_rules_path)
+try:
+    policy_engine = PolicyEngine(settings.policy_rules_path)
+except FileNotFoundError as e:
+    sys.exit(f"SentinelCore cannot start: {e}")
 
 
 def require_known_policy(policy_tag: str) -> None:

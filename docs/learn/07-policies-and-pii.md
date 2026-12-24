@@ -192,6 +192,13 @@ bypasses in four lines.
    value, `scan_input` returned the values, and the audit log held raw prompts.
    Fix: none of them keep values any more, with tests that the audit log holds no
    raw PII.
+6. **The policies depended on where the server was started.** `POLICY_RULES_PATH`
+   was read from the current folder, and a missing file quietly fell back to one
+   built-in policy. Started anywhere but the repository root, `strict` and `open`
+   vanished, and an admin's `PUT /policies` then wrote `rules.json` into the wrong
+   folder. Fix: a relative path is read from the repository root, and a missing
+   file stops start-up with its path in the message (`tests/test_policy_path.py`).
+   Lesson: a silent fallback hides a misconfiguration until it costs you.
 
 ## Known gaps
 
