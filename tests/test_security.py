@@ -325,6 +325,34 @@ class TestAuditChainDetectsTampering:
             db.commit()
             db.close()
 
+    def test_a_limit_below_one_is_refused(self, client, admin_headers):
+        for path in ("/audit/verify_chain", "/audit_logs"):
+            assert client.get(path, params={"limit": -1}, headers=admin_headers).status_code == 422
+
+    def test_tampering_after_the_first_100_entries_is_caught(self, client, admin_headers):
+        """The endpoint must check the whole chain by default, not the oldest 100."""
+        from backend.audit_chain import append_audit_log
+        from backend.database import SessionLocal
+        from backend.models import AuditLog
+        db = SessionLocal()
+        try:
+            for i in range(105):
+                append_audit_log(db, user_id="filler", request_type="filler", details=str(i))
+            assert db.query(AuditLog).count() > 100
+            newest = db.query(AuditLog).order_by(AuditLog.id.desc()).first()
+            original = newest.details
+            newest.details = "forged"
+            db.commit()
+            try:
+                r = client.get("/audit/verify_chain", headers=admin_headers).json()
+                assert r["chain_valid"] is False
+                assert r["broken_at_log_id"] == newest.id
+            finally:
+                newest.details = original
+                db.commit()
+        finally:
+            db.close()
+
 
 EMAIL, PHONE = "alice.pii@corp.example", "555-123-4567"
 
