@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     memory_cleanup_interval_minutes: int = 10
     enable_pii_redaction: bool = True
     policy_rules_path: str = "backend/policy/rules.json"
+    # The gateway's egress policy (backend/flow/egress.py), and whether it blocks
+    # ("enforce") or only records its decisions ("monitor"). The shipped policy
+    # knows no tools, so enforcing it would refuse every action after any tool
+    # result: list your tools first, then enforce.
+    egress_policy_path: str = "backend/flow/egress.yaml"
+    egress_mode: str = "monitor"
 
     # Security & Auth
     # Required, no default: a default in the code would let anyone sign tokens.
@@ -86,6 +92,13 @@ class Settings(BaseSettings):
             raise ValueError(KEY_HELP) from None
         if len(raw) != 32:
             raise ValueError(KEY_HELP)
+        return value
+
+    @field_validator("egress_mode")
+    @classmethod
+    def _known_egress_mode(cls, value: str) -> str:
+        if value not in ("monitor", "enforce"):
+            raise ValueError("egress_mode must be 'monitor' or 'enforce'")
         return value
 
     @field_validator("secret_key")
