@@ -54,9 +54,10 @@ Requested by the owner:
 Found in the code review of 23 December 2026:
 
 - [x] `docker-compose.yml` published PostgreSQL (password `password`) and pgAdmin (`admin`/`admin`) to every network; the password now comes from `POSTGRES_PASSWORD`, compose refuses to start without it, and only the API is published
-- [ ] Key rotation can strand a memory stored while it runs, encrypted with the old key
-- [ ] `/audit/verify_chain` checks only the oldest 100 entries by default
-- [ ] Policy rules load from a path relative to the start-up folder, and a missing file silently falls back to one built-in policy
+- [x] Key rotation can strand a memory stored while it runs, encrypted with the old key; rotation now holds a lock every memory read and write waits for, and a process with a stale key loads the current one ([chapter 6](learn/06-encryption-and-keys.md#what-went-wrong-and-the-fix))
+- [x] `/audit/verify_chain` checks only the oldest 100 entries by default; it now checks the whole log ([chapter 8](learn/08-audit-logs.md#what-went-wrong-and-the-fix))
+- [x] Policy rules load from a path relative to the start-up folder, and a missing file silently falls back to one built-in policy; the path is now read from the repository and a missing file stops start-up ([chapter 7](learn/07-policies-and-pii.md#what-went-wrong-and-the-fix))
+- [ ] The SQLite default `sqlite:///./sentinelcore.db` is also relative to the start-up folder: started elsewhere, the server finds its keys but creates a new, empty database
 
 ## Phase 2: data-flow labels and egress policy (weeks 4-6)
 
