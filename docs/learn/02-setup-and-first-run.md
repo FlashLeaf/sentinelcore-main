@@ -131,6 +131,8 @@ All in `.env`, read by `backend/config.py`:
 | `DATABASE_URL` | `sqlite:///./sentinelcore.db` | Where data is stored. PostgreSQL also works. |
 | `OPENAI_API_KEY` | empty | Empty means the mock model |
 | `POLICY_RULES_PATH` | `backend/policy/rules.json` | The policies file. A relative path is read from the repository root; the server will not start if the file is missing |
+| `EGRESS_POLICY_PATH` | `backend/flow/egress.yaml` | The gateway's egress policy (chapter 11). Read from the repository root if relative |
+| `EGRESS_MODE` | `monitor` | `monitor` records each tool-call decision; `enforce` also blocks. Enforce only with a policy that lists your tools |
 | `MEMORY_CLEANUP_INTERVAL_MINUTES` | `10` | How often expired memories are deleted |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` | How long a login lasts |
 | `ALLOWED_ORIGINS` | three localhost URLs | Which websites may call the API from a browser (CORS) |

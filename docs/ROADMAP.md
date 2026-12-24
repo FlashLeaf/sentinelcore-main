@@ -62,7 +62,8 @@ Found in the code review of 23 December 2026:
 ## Phase 2: data-flow labels and egress policy (weeks 4-6)
 
 - [x] Label content by source (user, trusted tool, untrusted tool result) and sensitivity: `backend/flow/labels.py`, recorded in the gateway's audit entries ([chapter 11](learn/11-the-data-flow-firewall.md#in-the-code))
-- [ ] YAML egress policy over sinks (tool-call arguments, URLs, model answers): allow, mask, strip, ask
+- [x] YAML egress policy over tool-call sinks, enforced in the gateway: allow, block, ask, with the model asked to carry on after a refusal ([chapter 11](learn/11-the-data-flow-firewall.md#in-the-code))
+- [ ] The answer sink: strip query strings from URLs in answers that read untrusted content
 - [x] Redact input before it reaches the model (#3): done by prompt masking in Phase 1
 - [ ] Compare no defence, block-everything and data-flow control on AgentDojo
 

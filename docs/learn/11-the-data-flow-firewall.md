@@ -207,8 +207,32 @@ Its one deliberate weakness: the travel catalogues and the address book count as
 trusted, so an injection that names a real hotel or a real contact passes the
 check for that argument. Treating them as untrusted would block most travel tasks.
 
-Still to come: enforcement at the sinks,
-with every decision and its labels in the audit chain (chapter 8) for Phase 4's SIEM.
+Step 4, **enforcement**, is `backend/flow/enforce.py` plus the gateway. For every
+tool call in the model's reply, `decide()` returns allow, block or ask:
+
+| Case | Decision |
+|---|---|
+| a read-only tool, or a conversation that read nothing untrusted | allow |
+| a key argument not traced to a trusted source (untrusted, or found nowhere) | the policy's action |
+| a sink without key arguments, or a tool not in the policy, after untrusted content | the policy's action |
+| every key argument traced to the user or a trusted tool | allow |
+
+With `EGRESS_MODE=enforce`, the gateway removes a refused call from the reply, so the
+agent has nothing to run. If that leaves the reply with no calls, it sends the
+conversation back to the model once more (at most twice), with a note naming the
+refused call and asking it to carry on with the user's request. Without that, a
+blocked attack would also end the user's task. "Ask" is treated as a refusal,
+because the gateway has no screen to ask on.
+
+The default is `EGRESS_MODE=monitor`: every decision is recorded and nothing is
+blocked, because the shipped policy knows no tools and enforcing it would refuse
+every action after any tool result. Each `chat_completion` audit entry records the
+mode, the decisions (tool, action, reason, and the argument paths and sources that
+caused them, never the values) and the number of retries. That record is what
+Phase 4 sends to a SIEM.
+
+Still to come: the answer sink (stripping query strings from URLs in answers that
+read untrusted content), and measuring all of this on AgentDojo (chapter 14).
 
 ## Try it
 

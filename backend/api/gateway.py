@@ -7,8 +7,10 @@ masked before it leaves, it is forwarded unchanged otherwise (tools, model and
 options included), and the tool calls and new tool results are audited.
 """
 import json
+import sys
 import time
 import uuid
+from pathlib import Path
 
 import httpx
 from fastapi import APIRouter, Body, Depends, Header, Request
@@ -19,7 +21,10 @@ from backend.audit_chain import append_audit_log
 from backend.auth.security import get_current_user
 from backend.config import settings
 from backend.database import get_db
+from backend.env_file import REPO_ROOT
 from backend.filter.pii_detector import pii_detector
+from backend.flow.egress import ALLOW, ASK, InvalidEgressPolicyError, load_egress_policy
+from backend.flow.enforce import decide
 from backend.flow.labels import context_label
 from backend.limiter import limiter
 from backend.models import User
@@ -28,6 +33,60 @@ from backend.policy.engine import UnknownPolicyError, policy_engine
 router = APIRouter(prefix="/v1", tags=["OpenAI-compatible gateway"])
 
 UPSTREAM_TIMEOUT_SECONDS = 120
+# After the model's only tool calls are refused, how many times it is asked to carry
+# on without them, so a blocked attack does not also end the user's task.
+MAX_REFUSAL_RETRIES = 2
+
+
+def _load_egress_policy():
+    path = Path(settings.egress_policy_path)
+    if not path.is_absolute():
+        path = Path(REPO_ROOT) / path
+    try:
+        return load_egress_policy(path)
+    except FileNotFoundError:
+        sys.exit(f"SentinelCore cannot start: egress policy not found: {path} (EGRESS_POLICY_PATH)")
+    except InvalidEgressPolicyError as e:
+        sys.exit(f"SentinelCore cannot start: invalid egress policy {path}: {e}")
+
+
+egress_policy = _load_egress_policy()
+
+
+def _enforce_egress(choices: list, messages: list) -> tuple[list[dict], list[str], bool]:
+    """Decide on every tool call the model proposed. In enforce mode, remove the
+    calls that are not allowed and tell the agent why, so it has nothing to run.
+
+    Returns the decisions, the refusal notes, and whether the first choice had
+    every one of its calls refused (the case worth asking the model again)."""
+    enforce = settings.egress_mode == "enforce"
+    decisions, all_notes, fully_refused = [], [], False
+    for index, choice in enumerate(choices):
+        message = choice.get("message") or {}
+        kept, refused = [], []
+        for call in message.get("tool_calls") or []:
+            fn = call.get("function") or {}
+            d = decide(egress_policy, messages, fn.get("name") or "", fn.get("arguments") or "{}")
+            decisions.append(d.to_audit())
+            (refused if enforce and d.action != ALLOW else kept).append((call, d))
+        if not refused:
+            continue
+        notes = []
+        for _, d in refused:
+            note = f"SentinelCore refused {d.reason}."
+            if d.action == ASK:
+                note += " It needs the user's approval, which this gateway cannot ask for."
+            notes.append(note)
+        all_notes.extend(notes)
+        if kept:
+            message["tool_calls"] = [call for call, _ in kept]
+        else:
+            message.pop("tool_calls", None)
+            choice["finish_reason"] = "stop"
+            fully_refused = fully_refused or index == 0
+        text = message.get("content") if isinstance(message.get("content"), str) else ""
+        message["content"] = (text + "\n\n" if text else "") + " ".join(notes)
+    return decisions, all_notes, fully_refused
 
 
 def openai_error(status: int, message: str, error_type: str) -> JSONResponse:
@@ -175,9 +234,24 @@ async def chat_completions(
     ]}
 
     status, body = await call_upstream(forwarded)
+    decisions, retries = [], 0
+    while status == 200 and isinstance(body, dict) and body.get("choices"):
+        new, notes, fully_refused = _enforce_egress(body["choices"], messages)
+        decisions.extend(new)
+        if not fully_refused or retries == MAX_REFUSAL_RETRIES:
+            break
+        # Ask the model to carry on without the refused call: the same conversation
+        # plus a note, so the user's task can still finish.
+        retries += 1
+        forwarded = {**forwarded, "messages": forwarded["messages"] + [{
+            "role": "system",
+            "content": " ".join(notes) + " Do not try that call again. Continue with the "
+                       "user's original request using the information you have.",
+        }]}
+        status, body = await call_upstream(forwarded)
 
     # Labelled from the messages as sent, before masking replaced their personal data.
-    label = context_label(messages)
+    label = context_label(messages, egress_policy.trusted_results, egress_policy.private_results)
     details = {
         "model": payload.get("model"),
         "upstream_status": status,
@@ -192,6 +266,7 @@ async def chat_completions(
         append_audit_log(db, **audit, success=False, details=json.dumps(details))
         return JSONResponse(status_code=status if status != 200 else 502, content=body)
 
+    details["egress"] = {"mode": settings.egress_mode, "decisions": decisions, "retries": retries}
     answer_masked: list[str] = []
     for choice in choices:
         message = choice.get("message") or {}
