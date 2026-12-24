@@ -1,9 +1,12 @@
 """Encrypted memory storage with TTL and policy binding."""
+import threading
 
 from sqlalchemy.orm import Session
 
 from backend.config import settings
+from backend.env_file import read_env_values
 from backend.memory.crypto import MemoryCrypto
+from backend.memory.key_check import KEY_NAME, PENDING_KEY_NAME, KeyMismatchError, key_opens_database
 from backend.models import Memory
 
 
@@ -12,11 +15,30 @@ class MemoryStore:
 
     def __init__(self):
         self.crypto = MemoryCrypto(settings.database_encryption_key)
+        # Held by key rotation for its whole run, and by every read and write, so
+        # no memory is written with the old key while the data moves to the new one.
+        self.key_lock = threading.RLock()
 
     def use_key(self, key: str) -> None:
         """Encrypt and decrypt with `key` from now on (after a key rotation)."""
         settings.database_encryption_key = key
         self.crypto = MemoryCrypto(key)
+
+    def ensure_current_key(self, db: Session) -> None:
+        """Another process may have rotated the key since this one started. If our
+        key no longer opens the database, switch to the one in .env that does,
+        instead of writing data that nobody could read later."""
+        if key_opens_database(db, self.crypto):
+            return
+        values = read_env_values(settings.env_file_path)
+        for name in (KEY_NAME, PENDING_KEY_NAME):
+            key = values.get(name)
+            if key and key_opens_database(db, MemoryCrypto(key)):
+                self.use_key(key)
+                return
+        raise KeyMismatchError(
+            "The encryption key no longer opens the database, and no key in .env does."
+        )
 
     def store_memory(
         self,
@@ -41,22 +63,19 @@ class MemoryStore:
         Returns:
             Created Memory object
         """
-        # Encrypt content
-        encrypted_content, _ = self.crypto.encrypt(content)
-
-        # Create memory entry
-        memory = Memory(
-            user_id=user_id,
-            data_type=data_type,
-            content_encrypted=encrypted_content,
-            ttl_hours=ttl_hours,
-            policy_tag=policy_tag
-        )
-
-        db.add(memory)
-        db.commit()
+        with self.key_lock:
+            self.ensure_current_key(db)
+            encrypted_content, _ = self.crypto.encrypt(content)
+            memory = Memory(
+                user_id=user_id,
+                data_type=data_type,
+                content_encrypted=encrypted_content,
+                ttl_hours=ttl_hours,
+                policy_tag=policy_tag
+            )
+            db.add(memory)
+            db.commit()
         db.refresh(memory)
-
         return memory
 
     def get_memories(self, db: Session, user_id: str) -> list[dict]:
@@ -67,6 +86,11 @@ class MemoryStore:
         so data past its retention period cannot be read even before the
         scheduled cleanup runs.
         """
+        with self.key_lock:
+            self.ensure_current_key(db)
+            return self._get_memories(db, user_id)
+
+    def _get_memories(self, db: Session, user_id: str) -> list[dict]:
         memories = db.query(Memory).filter(Memory.user_id == user_id).all()
 
         expired = [m for m in memories if m.is_expired()]
