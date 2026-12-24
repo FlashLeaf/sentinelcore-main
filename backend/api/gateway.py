@@ -20,6 +20,7 @@ from backend.auth.security import get_current_user
 from backend.config import settings
 from backend.database import get_db
 from backend.filter.pii_detector import pii_detector
+from backend.flow.labels import context_label
 from backend.limiter import limiter
 from backend.models import User
 from backend.policy.engine import UnknownPolicyError, policy_engine
@@ -175,9 +176,13 @@ async def chat_completions(
 
     status, body = await call_upstream(forwarded)
 
+    # Labelled from the messages as sent, before masking replaced their personal data.
+    label = context_label(messages)
     details = {
         "model": payload.get("model"),
         "upstream_status": status,
+        "context_label": {"integrity": label.integrity, "confidentiality": label.confidentiality,
+                          "sources": sorted(label.sources)},
         "prompt_masked": prompt_masked,
         "tool_results": _new_tool_results(messages),
         "tool_calls": [],

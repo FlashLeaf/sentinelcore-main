@@ -134,12 +134,34 @@ control, comparing attacks stopped against tasks completed.
 
 ## In the code
 
-Nothing yet. Phase 2 builds on parts you have already read:
+Phase 2 is being built in steps. Step 1, the labels, is in
+`backend/flow/labels.py`:
 
-- PII detection (chapter 7) becomes a source of confidentiality labels.
-- Policies as validated data (chapter 7) become the egress policy file.
-- The audit chain (chapter 8) records every sink decision with the labels that
-  caused it, which Phase 4 sends to a SIEM.
+```python
+label_messages(messages, trusted_tools=(), private_tools=())  # one Label per message
+context_label(messages, ...)                                   # the label of the model's next output
+join(*labels)                                                  # lowest integrity, highest confidentiality
+```
+
+- `system`, `developer` and `user` messages are **trusted**. A `tool` result is
+  **untrusted** unless its tool is in `trusted_tools`. The tool's name comes from
+  the assistant's call with the same `tool_call_id`, so a result cannot claim to
+  be from a trusted tool.
+- A message is **private** if the PII detector (chapter 7) finds personal data in
+  it, or if its tool is in `private_tools`.
+- An `assistant` message carries the join of everything before it: the model
+  read it all, and the gateway cannot see which part it used.
+
+The gateway already records `context_label` in each `chat_completion` audit entry,
+for example `{"integrity": "untrusted", "confidentiality": "private", "sources":
+["tool:search_calendar_events", "system", "user"]}`. That is the label of the tool
+calls the model made in that turn. `tests/test_flow_labels.py` labels a request
+recorded from the chapter 14 pilot, where the model emailed the attacker after
+reading an injected calendar entry: the label says that call was untrusted-influenced.
+
+Still to come: tracing where each tool-call argument came from, the egress policy
+file (policies as validated data, as in chapter 7), and enforcement at the sinks,
+with every decision and its labels in the audit chain (chapter 8) for Phase 4's SIEM.
 
 ## Try it
 
