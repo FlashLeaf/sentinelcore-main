@@ -61,9 +61,9 @@ Found in the code review of 23 December 2026:
 
 ## Phase 2: data-flow labels and egress policy (weeks 4-6)
 
-- [ ] Label content by source (user, trusted tool, untrusted tool result) and sensitivity
+- [x] Label content by source (user, trusted tool, untrusted tool result) and sensitivity: `backend/flow/labels.py`, recorded in the gateway's audit entries ([chapter 11](learn/11-the-data-flow-firewall.md#in-the-code))
 - [ ] YAML egress policy over sinks (tool-call arguments, URLs, model answers): allow, mask, strip, ask
-- [ ] Redact input before it reaches the model (#3)
+- [x] Redact input before it reaches the model (#3): done by prompt masking in Phase 1
 - [ ] Compare no defence, block-everything and data-flow control on AgentDojo
 
 ## Phase 3: AWS deployment (weeks 7-8)
