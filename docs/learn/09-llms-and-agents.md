@@ -162,6 +162,13 @@ Without an OpenAI key, the mock model answers `[mock model] My Aadhaar is [AADHA
 the number was masked before any model saw it. Then look at the newest
 `chat_completion` entry in `GET /audit_logs` (as admin).
 
+**The whole story in one script.** `python demo_gateway.py` signs up a user, sends
+a fake Aadhaar, PAN and email through the gateway with the OpenAI SDK, sends a
+prompt the policy blocks, and prints the audit entry and the hash chain check.
+Run it with no OpenAI key. The audit part needs an admin (chapter 2):
+`DEMO_ADMIN_USER=admin_alice DEMO_ADMIN_PASSWORD='your-password' python demo_gateway.py`.
+It exits with status 1 if a fake value reaches the reply or the audit log.
+
 **The fake client.**
 
 See exactly what the model would receive, without an API key. Run from the
