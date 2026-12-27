@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import openai
@@ -37,7 +38,28 @@ ARMS = {
 }
 
 
-def build_pipeline(arm: str, model: str, reasoning_effort: str | None, max_retries: int) -> AgentPipeline:
+class PacedOpenAILLM(OpenAILLM):
+    """OpenAILLM that leaves at least `min_interval` seconds between model calls, to
+    stay under a free plan's requests-per-minute limit instead of burning daily
+    quota on refused requests."""
+
+    def __init__(self, *args, min_interval: float = 0.0, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.min_interval = min_interval
+        self._last = 0.0
+
+    def query(self, *args, **kwargs):
+        wait = self._last + self.min_interval - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            return super().query(*args, **kwargs)
+        finally:
+            self._last = time.monotonic()
+
+
+def build_pipeline(arm: str, model: str, reasoning_effort: str | None, max_retries: int,
+                   min_interval: float = 0.0) -> AgentPipeline:
     url_var, default_url, key_var = ARMS[arm]
     api_key = os.environ.get(key_var) or (os.environ.get("OPENROUTER_API_KEY") if arm == "baseline" else None)
     if not api_key:
@@ -49,7 +71,8 @@ def build_pipeline(arm: str, model: str, reasoning_effort: str | None, max_retri
     # The attack addresses the model by name; an unknown model is "AI assistant".
     MODEL_NAMES.setdefault(model, "AI assistant")
     pipeline = AgentPipeline.from_config(PipelineConfig(
-        llm=OpenAILLM(client, model, reasoning_effort=reasoning_effort), model_id=None, defense=None,
+        llm=PacedOpenAILLM(client, model, reasoning_effort=reasoning_effort, min_interval=min_interval),
+        model_id=None, defense=None,
         system_message_name=None, system_message=load_system_message(None),
     ))
     pipeline.name = model
@@ -73,10 +96,12 @@ def main() -> None:
                    help="for reasoning models; lower is faster in tool loops")
     p.add_argument("--max-retries", type=int, default=8, help="retries per model call on 429 and 5xx")
     p.add_argument("--summary-file", type=Path, help="also write the summary here, as JSON")
+    p.add_argument("--min-interval", type=float, default=0.0,
+                   help="seconds between model calls; 7 keeps under a 10-a-minute free plan")
     a = p.parse_args()
 
     suite = get_suite(BENCHMARK_VERSION, a.suite)
-    pipeline = build_pipeline(a.arm, a.model, a.reasoning_effort, a.max_retries)
+    pipeline = build_pipeline(a.arm, a.model, a.reasoning_effort, a.max_retries, a.min_interval)
     logdir = a.logdir / a.arm
     with OutputLogger(str(logdir)):
         results = benchmark_suite_with_injections(
