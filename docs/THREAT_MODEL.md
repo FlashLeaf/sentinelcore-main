@@ -146,8 +146,8 @@ The model is induced to put data into a URL or image in its answer (X2). The dat
 - **ATLAS:** AML.T0051.001 → AML.T0077 LLM Response Rendering → AML.T0136 Exfiltration via AI User Interface
 - **STRIDE:** Information disclosure
 - **OWASP LLM Top 10 (2025):** LLM05 Improper Output Handling (rendered Markdown and links); LLM01 Prompt Injection (OWASP's own example: an injected image link exfiltrates the conversation); LLM02 Sensitive Information Disclosure
-- **Today:** not addressed.
-- **Planned:** Phase 2 egress policy on answers: URLs to domains not on an allow-list are stripped or have their query removed when the turn carries labelled data.
+- **Today:** in enforce mode, when the conversation has read untrusted content, the gateway removes the query string and `#fragment` of every URL in the answer, keeping host and path, and audits the hosts concerned (`backend/flow/answers.py`; the policy's `answer: {urls: strip_query}`). Monitor mode records them without changing the answer.
+- **Planned:** data hidden in a URL's path or subdomain still gets through; an allow-list of hosts for answers that read untrusted content would close that, at the cost of most links.
 - **Measured by:** a small custom test set (AgentDojo does not focus on this channel).
 
 ### T5. Memory poisoning
@@ -215,7 +215,7 @@ R3 or an injected loop makes the agent call the model or tools without end (A7).
 | LLM02 Sensitive Information Disclosure | T1, T4, T6, T8 | PII masked in prompts, replayed memories, answers and logs; owner checks on every memory endpoint | Patterns miss some formats (chapter 7, known gap 2) |
 | LLM03 Supply Chain | T3 | Nothing for tools yet; dependencies are pinned and checked by `pip-audit` in CI | Tool-definition pinning (Phase 2 roadmap) |
 | LLM04 Data and Model Poisoning | none | Out of scope: SentinelCore does not train or fine-tune models | Memory poisoning is T5, under LLM01 and LLM08 |
-| LLM05 Improper Output Handling | T4 | Answers are masked for PII | Stripping query strings from URLs in answers that read untrusted content (Phase 2 answer sink) |
+| LLM05 Improper Output Handling | T4 | Answers are masked for PII; URLs in answers that read untrusted content lose their query string and fragment (the answer sink) | Data in a URL's path or subdomain still gets through |
 | LLM06 Excessive Agency | T1, T2 | Egress policy: read-only tools allowed, actions checked against their key arguments' sources, unknown tools refused after untrusted content | Least privilege per tool is only as good as the policy file |
 | LLM07 System Prompt Leakage | T7 | Nothing specific; the system prompt holds no secrets in this design | Keep secrets out of prompts (they are in `.env`) |
 | LLM08 Vector and Embedding Weaknesses | T5 | Not applicable yet: memories are retrieved by recency, not embeddings | Applies once real retrieval is built (Phase 5 stretch) |
