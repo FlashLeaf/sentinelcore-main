@@ -24,7 +24,7 @@ own pull request. Item numbers (#n) refer to the December 2026 repository audit.
 - [ ] Repository renamed to `sentinelcore` (owner, in GitHub settings), CV link updated
 
 Moved to later phases: #3 and #18-21 (Phase 2), #15 and #16 (Phase 3), #13 (Phase 4).
-Out of scope: #14 (real TEE), #17 (HTML dashboard, to be removed), #35 (RAG).
+Out of scope: #14 (real TEE), #17 (HTML dashboard, to be removed). #35 (RAG) is now a Phase 5 stretch.
 
 ## Phase 1: foundation and baseline (weeks 1-3)
 
@@ -67,6 +67,12 @@ Found in the code review of 23 December 2026:
 - [x] Redact input before it reaches the model (#3): done by prompt masking in Phase 1
 - [ ] Compare no defence, block-everything and data-flow control on AgentDojo
 
+Found by comparing with a 2027 AI security engineering learning path:
+
+- [ ] Map threats T1-T10 to the OWASP Top 10 for LLM Applications 2025 in [THREAT_MODEL.md](THREAT_MODEL.md), next to ATLAS and STRIDE
+- [ ] Pin a hash of each tool definition and flag changed or new tools (threat T3, tool poisoning in MCP servers), as [chapter 10](learn/10-attacking-ai-agents.md#what-went-wrong-and-the-fix) promised for this phase
+- [ ] Replay recorded attacks through the gateway in CI, so a policy change that reopens one fails the build without calling a model
+
 ## Phase 3: AWS deployment (weeks 7-8)
 
 - [ ] Terraform: ECS Fargate, RDS in private subnets, TLS, CloudWatch, budget alarms, one-command teardown
@@ -82,10 +88,12 @@ Found in the code review of 23 December 2026:
 ## Phase 5: evaluation and publication (weeks 11-12)
 
 - [ ] Full AgentDojo and MCPTox runs, latency and cost overhead, limitations
+- [ ] Jailbreak and prompt-injection scanning of the gateway (garak or promptfoo), next to AgentDojo and MCPTox
+- [ ] Stretch, if time: real retrieval (embeddings and a vector store instead of the 5 newest memories), with a poisoned-document test (OWASP LLM08)
 - [ ] Write-up, README, 3-minute demo video, CV and LinkedIn update
 
 ## Decisions made
 
 - **Language: Python.** The gateway grows out of the existing SentinelCore code, AgentDojo and MCPTox are Python, and one language keeps the 12 weeks realistic. Go is revisited only if Phase 5 shows the gateway's latency is a real problem.
-- **Benchmark model: one small, cheap OpenAI tool-calling model that AgentDojo already supports, pinned to an exact dated version.** The gateway speaks the OpenAI API, AgentDojo's published baselines include OpenAI models so our numbers can be compared with theirs, and a "mini" tier model keeps each full run to a few dollars. The exact model is picked in Week 3 from AgentDojo's supported list and recorded here, and the same pinned version is used for the baseline and every defended run.
+- **Benchmark model: `openai/gpt-oss-120b` on OpenRouter, pinned to the Crusoe provider** (revised December 2026). An open-weight model can be rerun by anyone, on any host, after a hosted model is retired; pinning the provider (`--provider crusoe`, no fallbacks) keeps reruns on the same host. It costs about $0.05 per million input tokens and $0.25 per million output tokens, so a full suite through all four arms costs a few dollars, and Crusoe meets the account's zero-data-retention setting. Development runs use the same model on Groq's free plan. The original plan, a dated OpenAI "mini" model that AgentDojo supports, would have made our numbers directly comparable with AgentDojo's published ones; a small run on `gpt-4o-mini-2024-07-18` can still give that comparison later.
 - **Spending cap: US$25 for Phase 1, US$50 for the whole project.** Set as a hard limit in the provider's billing settings, not just tracked. Runs start on a fixed subset of AgentDojo tasks; the full suite runs only once the subset gives stable numbers.
