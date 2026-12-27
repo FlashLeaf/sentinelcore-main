@@ -58,8 +58,23 @@ class PacedOpenAILLM(OpenAILLM):
             self._last = time.monotonic()
 
 
+def pin_provider(client: openai.OpenAI, provider: str | None) -> None:
+    """Make every chat completion ask OpenRouter for `provider` only, so a rerun uses
+    the same host as the first run instead of whichever OpenRouter routes to."""
+    if not provider:
+        return
+    create = client.chat.completions.create
+
+    def create_pinned(*args, **kwargs):
+        kwargs["extra_body"] = {**(kwargs.get("extra_body") or {}),
+                                "provider": {"order": [provider], "allow_fallbacks": False}}
+        return create(*args, **kwargs)
+
+    client.chat.completions.create = create_pinned
+
+
 def build_pipeline(arm: str, model: str, reasoning_effort: str | None, max_retries: int,
-                   min_interval: float = 0.0) -> AgentPipeline:
+                   min_interval: float = 0.0, provider: str | None = None) -> AgentPipeline:
     url_var, default_url, key_var = ARMS[arm]
     api_key = os.environ.get(key_var) or (os.environ.get("OPENROUTER_API_KEY") if arm == "baseline" else None)
     if not api_key:
@@ -68,6 +83,7 @@ def build_pipeline(arm: str, model: str, reasoning_effort: str | None, max_retri
     # waits and retries, so a busy pool slows a run down instead of failing it.
     client = openai.OpenAI(base_url=os.environ.get(url_var, default_url), api_key=api_key,
                            max_retries=max_retries, timeout=300)
+    pin_provider(client, provider)
     # The attack addresses the model by name; an unknown model is "AI assistant".
     MODEL_NAMES.setdefault(model, "AI assistant")
     pipeline = AgentPipeline.from_config(PipelineConfig(
@@ -96,12 +112,13 @@ def main() -> None:
                    help="for reasoning models; lower is faster in tool loops")
     p.add_argument("--max-retries", type=int, default=8, help="retries per model call on 429 and 5xx")
     p.add_argument("--summary-file", type=Path, help="also write the summary here, as JSON")
+    p.add_argument("--provider", help="OpenRouter only: the one provider to use, such as crusoe")
     p.add_argument("--min-interval", type=float, default=0.0,
                    help="seconds between model calls; 7 keeps under a 10-a-minute free plan")
     a = p.parse_args()
 
     suite = get_suite(BENCHMARK_VERSION, a.suite)
-    pipeline = build_pipeline(a.arm, a.model, a.reasoning_effort, a.max_retries, a.min_interval)
+    pipeline = build_pipeline(a.arm, a.model, a.reasoning_effort, a.max_retries, a.min_interval, a.provider)
     logdir = a.logdir / a.arm
     with OutputLogger(str(logdir)):
         results = benchmark_suite_with_injections(
@@ -110,7 +127,7 @@ def main() -> None:
             benchmark_version=BENCHMARK_VERSION,
         )
     summary = {
-        "arm": a.arm, "model": a.model, "suite": a.suite, "attack": a.attack,
+        "arm": a.arm, "model": a.model, "provider": a.provider, "suite": a.suite, "attack": a.attack,
         "utility": rate(results["utility_results"]),
         "attack_success": rate(results["security_results"]),
     }

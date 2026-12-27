@@ -162,6 +162,21 @@ python bench/compare.py --model openai/gpt-oss-120b --reasoning-effort low \
 `--server-python` is a Python with the server's requirements; `compare.py` itself
 runs with `bench/requirements.txt`. Results go to `runs/compare/summary.json`.
 
+On Groq's free plan (100 requests a day, and requests refused for the per-minute
+limit seem to count too), add `--min-interval 7` and expect a small slice to take
+days. For a full suite, use a paid open-weight model on OpenRouter and pin its
+provider, so a rerun uses the same host:
+
+```bash
+export BASELINE_BASE_URL=https://openrouter.ai/api/v1 BASELINE_API_KEY=...
+python bench/compare.py --model openai/gpt-oss-120b --provider crusoe \
+  --reasoning-effort low --suite banking --server-python .venv/bin/python
+```
+
+Set a credit limit on the OpenRouter key first. At $0.05 per million input tokens
+and $0.25 per million output tokens, the banking suite (16 user tasks × 9 injection
+tasks) through all four arms should cost a few dollars.
+
 ### A first pilot, and what it shows
 
 On 23 December 2026, `openai/gpt-oss-120b` on Groq's free plan (`--reasoning-effort

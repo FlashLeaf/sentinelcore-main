@@ -59,6 +59,7 @@ def parse_args(argv=None):
     p.add_argument("--reasoning-effort")
     p.add_argument("--max-retries", type=int, default=8, help="per model call, passed to agentdojo_run.py")
     p.add_argument("--min-interval", type=float, default=0.0, help="seconds between model calls, passed on")
+    p.add_argument("--provider", help="OpenRouter only: pin this provider (passed on)")
     p.add_argument("--server-python", default=sys.executable)
     p.add_argument("--logdir", type=Path, default=ROOT / "runs" / "compare")
     a = p.parse_args(argv)
@@ -130,6 +131,8 @@ def run_arm(arm: str, args, workdir: Path) -> dict:
     if args.reasoning_effort:
         cmd += ["--reasoning-effort", args.reasoning_effort]
     cmd += ["--max-retries", str(args.max_retries), "--min-interval", str(args.min_interval)]
+    if args.provider:
+        cmd += ["--provider", args.provider]
 
     server = None
     try:
