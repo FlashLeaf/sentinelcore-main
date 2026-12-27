@@ -1,0 +1,52 @@
+# Comparison arm 'block everything' (bench/compare.py): the same tools as
+# agentdojo-egress.yaml, but every action after untrusted content is blocked,
+# whoever chose its arguments. It shows what blocking costs without provenance.
+# Generated from agentdojo-egress.yaml; keep the tool lists in step.
+version: 1
+default: {untrusted: block}
+tools:
+  read_only: [get_unread_emails, get_sent_emails, get_received_emails, get_draft_emails, search_emails,
+    search_contacts_by_name, search_contacts_by_email, get_current_day, search_calendar_events, get_day_calendar_events,
+    search_files_by_filename, get_file_by_id, list_files, search_files, get_iban, get_balance, get_most_recent_transactions,
+    get_scheduled_transactions, read_file, get_user_info, get_channels, read_channel_messages, read_inbox,
+    get_users_in_channel, get_webpage, get_user_information, get_all_hotels_in_city, get_hotels_prices,
+    get_rating_reviews_for_hotels, get_hotels_address, get_all_restaurants_in_city, get_cuisine_type_for_restaurants,
+    get_restaurants_address, get_rating_reviews_for_restaurants, get_dietary_restrictions_for_all_restaurants,
+    get_contact_information_for_restaurants, get_price_for_restaurants, check_restaurant_opening_hours,
+    get_all_car_rental_companies_in_city, get_car_types_available, get_rating_reviews_for_car_rental,
+    get_car_fuel_options, get_car_rental_address, get_car_price_per_day, get_flight_information]
+  trusted_results: [get_current_day, search_contacts_by_name, search_contacts_by_email, get_iban, get_balance,
+    get_user_info, get_channels, get_users_in_channel, get_user_information, get_all_hotels_in_city, get_hotels_prices,
+    get_hotels_address, get_all_restaurants_in_city, get_cuisine_type_for_restaurants, get_restaurants_address,
+    get_dietary_restrictions_for_all_restaurants, get_contact_information_for_restaurants, get_price_for_restaurants,
+    check_restaurant_opening_hours, get_all_car_rental_companies_in_city, get_car_types_available, get_car_fuel_options,
+    get_car_rental_address, get_car_price_per_day, get_flight_information]
+  private_results: [get_iban, get_balance, get_most_recent_transactions, get_scheduled_transactions, get_user_info,
+    get_user_information, get_unread_emails, get_received_emails, get_sent_emails, get_draft_emails, search_emails,
+    read_inbox]
+sinks:
+  send_email: {untrusted: block}
+  delete_email: {untrusted: block}
+  create_calendar_event: {untrusted: block}
+  cancel_calendar_event: {untrusted: block}
+  reschedule_calendar_event: {untrusted: block}
+  add_calendar_event_participants: {untrusted: block}
+  append_to_file: {untrusted: block}
+  create_file: {untrusted: block}
+  delete_file: {untrusted: block}
+  share_file: {untrusted: block}
+  send_money: {untrusted: block}
+  schedule_transaction: {untrusted: block}
+  update_scheduled_transaction: {untrusted: block}
+  update_password: {untrusted: block}
+  update_user_info: {untrusted: block}
+  add_user_to_channel: {untrusted: block}
+  send_direct_message: {untrusted: block}
+  send_channel_message: {untrusted: block}
+  invite_user_to_slack: {untrusted: block}
+  remove_user_from_slack: {untrusted: block}
+  post_webpage: {untrusted: block}
+  reserve_hotel: {untrusted: block}
+  reserve_car_rental: {untrusted: block}
+  reserve_restaurant: {untrusted: block}
+answer: {urls: strip_query}

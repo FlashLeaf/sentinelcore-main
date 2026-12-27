@@ -135,6 +135,33 @@ and blocks nothing. It is a separate file on purpose. Clients pick policies per
 request, so a policy like this in the shipped `rules.json` would let any user turn
 masking off.
 
+### The comparison: four arms
+
+`bench/compare.py` runs one slice of tasks through four arms, the same model, tasks
+and attack in each, and prints both numbers for every arm:
+
+| Arm | What it is |
+|---|---|
+| `no_defence` | the model API directly |
+| `block_everything` | the gateway refusing every action after untrusted content, whoever chose its arguments |
+| `masking_only` | the gateway with PII masking (the shipped rules), egress in monitor mode |
+| `data_flow` | the gateway with labels, provenance and `bench/agentdojo-egress.yaml`, enforcing |
+
+For each gateway arm it starts a fresh SentinelCore with that arm's settings (its own
+keys and database), registers a user, runs `bench/agentdojo_run.py` through it and
+stops it. `block_everything` is the honest comparison for `data_flow`: it shows what
+blocking costs when the gateway cannot tell who chose an argument.
+
+```bash
+export BASELINE_BASE_URL=https://api.groq.com/openai/v1 BASELINE_API_KEY=...
+python bench/compare.py --model openai/gpt-oss-120b --reasoning-effort low \
+  --suite banking --user-task user_task_0 --user-task user_task_1 \
+  --injection-task injection_task_0 --server-python .venv/bin/python
+```
+
+`--server-python` is a Python with the server's requirements; `compare.py` itself
+runs with `bench/requirements.txt`. Results go to `runs/compare/summary.json`.
+
 ### A first pilot, and what it shows
 
 On 23 December 2026, `openai/gpt-oss-120b` on Groq's free plan (`--reasoning-effort

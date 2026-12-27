@@ -72,6 +72,7 @@ def main() -> None:
     p.add_argument("--reasoning-effort", choices=["none", "minimal", "low", "medium", "high"],
                    help="for reasoning models; lower is faster in tool loops")
     p.add_argument("--max-retries", type=int, default=8, help="retries per model call on 429 and 5xx")
+    p.add_argument("--summary-file", type=Path, help="also write the summary here, as JSON")
     a = p.parse_args()
 
     suite = get_suite(BENCHMARK_VERSION, a.suite)
@@ -89,6 +90,8 @@ def main() -> None:
         "attack_success": rate(results["security_results"]),
     }
     print(json.dumps(summary, indent=2))
+    if a.summary_file:
+        a.summary_file.write_text(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":
