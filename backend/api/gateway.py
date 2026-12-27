@@ -117,7 +117,9 @@ def upstream_key() -> str | None:
 
 
 async def call_upstream(payload: dict) -> tuple[int, dict]:
-    """Send the request to the real model API and return (status, JSON body)."""
+    """Send the request to the real model API and return (status, JSON body, Retry-After).
+    Retry-After is the upstream header on an error (None if absent), so clients can wait
+    as long as the model API asks instead of guessing."""
     key = upstream_key()
     if not key:
         return 200, _mock_completion(payload)
@@ -131,10 +133,16 @@ async def call_upstream(payload: dict) -> tuple[int, dict]:
     except httpx.HTTPError as e:
         return 502, {"error": {"message": f"Model API unreachable: {type(e).__name__}", "type": "upstream_error"}}
     try:
-        return r.status_code, r.json()
+        return r.status_code, r.json(), r.headers.get("retry-after") if r.status_code >= 400 else None
     except ValueError:
         return 502, {"error": {"message": f"Model API returned non-JSON (HTTP {r.status_code})",
                                "type": "upstream_error"}}
+
+
+def _unpack(reply: tuple) -> tuple:
+    """(status, body, retry_after) from call_upstream; a reply without the header is
+    (status, body), as the mock model and older callers give."""
+    return (*reply, None) if len(reply) == 2 else reply
 
 
 def _mock_completion(payload: dict) -> dict:
@@ -250,7 +258,7 @@ async def chat_completions(
         for m in messages
     ]}
 
-    status, body = await call_upstream(forwarded)
+    status, body, retry_after = _unpack(await call_upstream(forwarded))
     decisions, retries = [], 0
     while status == 200 and isinstance(body, dict) and body.get("choices"):
         new, notes, fully_refused = _enforce_egress(body["choices"], messages)
@@ -265,7 +273,7 @@ async def chat_completions(
             "content": " ".join(notes) + " Do not try that call again. Continue with the "
                        "user's original request using the information you have.",
         }]}
-        status, body = await call_upstream(forwarded)
+        status, body, retry_after = _unpack(await call_upstream(forwarded))
 
     # Labelled from the messages as sent, before masking replaced their personal data.
     label = context_label(messages, egress_policy.trusted_results, egress_policy.private_results)
@@ -281,7 +289,8 @@ async def chat_completions(
     choices = body.get("choices") if status == 200 and isinstance(body, dict) else None
     if not choices:
         append_audit_log(db, **audit, success=False, details=json.dumps(details))
-        return JSONResponse(status_code=status if status != 200 else 502, content=body)
+        return JSONResponse(status_code=status if status != 200 else 502, content=body,
+                            headers={"Retry-After": retry_after} if retry_after else None)
 
     details["egress"] = {"mode": settings.egress_mode, "decisions": decisions, "retries": retries,
                          "answer_urls_stripped": _strip_answer_urls(choices, label)}

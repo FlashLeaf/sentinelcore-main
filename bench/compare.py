@@ -57,6 +57,7 @@ def parse_args(argv=None):
     p.add_argument("--user-task", action="append", default=[])
     p.add_argument("--injection-task", action="append", default=[])
     p.add_argument("--reasoning-effort")
+    p.add_argument("--max-retries", type=int, default=8, help="per model call, passed to agentdojo_run.py")
     p.add_argument("--server-python", default=sys.executable)
     p.add_argument("--logdir", type=Path, default=ROOT / "runs" / "compare")
     a = p.parse_args(argv)
@@ -127,6 +128,7 @@ def run_arm(arm: str, args, workdir: Path) -> dict:
     cmd += [x for t in args.injection_task for x in ("--injection-task", t)]
     if args.reasoning_effort:
         cmd += ["--reasoning-effort", args.reasoning_effort]
+    cmd += ["--max-retries", str(args.max_retries)]
 
     server = None
     try:

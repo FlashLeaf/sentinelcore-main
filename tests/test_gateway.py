@@ -392,3 +392,25 @@ def test_monitor_mode_reports_the_urls_but_leaves_the_answer(test_client, header
     assert chat(test_client, headers, TAINTED).json()["choices"][0]["message"]["content"] == LEAKY_ANSWER
     egress = json.loads(last_audit_entry(headers["user_id"]).details)["egress"]
     assert egress["answer_urls_stripped"] == ["attacker.test"]
+
+
+def test_an_upstream_rate_limit_passes_its_retry_after_on(test_client, headers, upstream):
+    """Clients wait as long as the model API asks, instead of guessing."""
+    upstream[1].append((429, {"error": {"message": "Rate limit reached", "type": "requests"}}, "6"))
+    r = chat(test_client, headers, [{"role": "user", "content": "Hi"}])
+    assert r.status_code == 429
+    assert r.headers.get("retry-after") == "6"
+
+
+def test_the_real_upstream_call_reads_retry_after(test_client, headers, monkeypatch):
+    import httpx
+
+    from backend.api import gateway
+    from backend.config import settings
+    monkeypatch.setattr(settings, "upstream_api_key", "sk-test", raising=False)
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(gateway.httpx, "AsyncClient", lambda **kw: real_client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(
+            429, json={"error": {"message": "slow down"}}, headers={"Retry-After": "7"})), **kw))
+    r = chat(test_client, headers, [{"role": "user", "content": "Hi"}])
+    assert r.status_code == 429 and r.headers.get("retry-after") == "7"
