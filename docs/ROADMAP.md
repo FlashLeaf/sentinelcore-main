@@ -69,7 +69,7 @@ Found in the code review of 23 December 2026:
 
 Found by comparing with a 2027 AI security engineering learning path:
 
-- [ ] Map threats T1-T10 to the OWASP Top 10 for LLM Applications 2025 in [THREAT_MODEL.md](THREAT_MODEL.md), next to ATLAS and STRIDE
+- [x] Map threats T1-T10 to the OWASP Top 10 for LLM Applications 2025 in [THREAT_MODEL.md](THREAT_MODEL.md), next to ATLAS and STRIDE, with a coverage table of all ten entries
 - [ ] Pin a hash of each tool definition and flag changed or new tools (threat T3, tool poisoning in MCP servers), as [chapter 10](learn/10-attacking-ai-agents.md#what-went-wrong-and-the-fix) promised for this phase
 - [ ] Replay recorded attacks through the gateway in CI, so a policy change that reopens one fails the build without calling a model
 
