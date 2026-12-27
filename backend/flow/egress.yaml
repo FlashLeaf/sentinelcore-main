@@ -9,3 +9,7 @@ tools:
   trusted_results: []
   private_results: []
 sinks: {}
+
+# Links in an answer that read untrusted content lose their query string and
+# fragment, where injected instructions hide data to leak.
+answer: {urls: strip_query}

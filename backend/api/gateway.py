@@ -23,9 +23,10 @@ from backend.config import settings
 from backend.database import get_db
 from backend.env_file import REPO_ROOT
 from backend.filter.pii_detector import pii_detector
-from backend.flow.egress import ALLOW, ASK, InvalidEgressPolicyError, load_egress_policy
+from backend.flow.answers import strip_url_queries
+from backend.flow.egress import ALLOW, ASK, STRIP_QUERY, InvalidEgressPolicyError, load_egress_policy
 from backend.flow.enforce import decide
-from backend.flow.labels import context_label
+from backend.flow.labels import UNTRUSTED, context_label
 from backend.limiter import limiter
 from backend.models import User
 from backend.policy.engine import UnknownPolicyError, policy_engine
@@ -51,6 +52,22 @@ def _load_egress_policy():
 
 
 egress_policy = _load_egress_policy()
+
+
+def _strip_answer_urls(choices: list, label) -> list[str]:
+    """In an answer that read untrusted content, remove URL query strings and
+    fragments (enforce mode), and return the hosts concerned (both modes)."""
+    if label.integrity != UNTRUSTED or egress_policy.answer_urls != STRIP_QUERY:
+        return []
+    hosts = []
+    for choice in choices:
+        message = choice.get("message") or {}
+        if isinstance(message.get("content"), str):
+            stripped, found = strip_url_queries(message["content"])
+            hosts.extend(found)
+            if settings.egress_mode == "enforce":
+                message["content"] = stripped
+    return hosts
 
 
 def _enforce_egress(choices: list, messages: list) -> tuple[list[dict], list[str], bool]:
@@ -266,7 +283,8 @@ async def chat_completions(
         append_audit_log(db, **audit, success=False, details=json.dumps(details))
         return JSONResponse(status_code=status if status != 200 else 502, content=body)
 
-    details["egress"] = {"mode": settings.egress_mode, "decisions": decisions, "retries": retries}
+    details["egress"] = {"mode": settings.egress_mode, "decisions": decisions, "retries": retries,
+                         "answer_urls_stripped": _strip_answer_urls(choices, label)}
     answer_masked: list[str] = []
     for choice in choices:
         message = choice.get("message") or {}
