@@ -18,13 +18,30 @@ CaMeL, FIDES, AgentDojo and MCPTox in [docs/RELATED_WORK.md](docs/RELATED_WORK.m
 - **Policies.** Named policies (`default`, `strict`, `open`) set how long memories are
   kept, which PII types are redacted, and which keywords are blocked. Admins edit them
   through the API; every change is validated and audited. Unknown policy names are refused.
-- **PII redaction.** Regex detection of emails, phones, SSNs, card numbers and IP
-  addresses (person names too if spaCy is installed), applied to model output and to
-  what is stored in the audit log.
+- **PII masking.** Regex detection of emails, US-format phone numbers, US SSNs, card
+  numbers, IP addresses, Aadhaar numbers (with their Verhoeff check digit), PAN, Indian
+  passport numbers and bank account numbers (only after the word "passport" or
+  "account"), and IFSC codes; person names too if spaCy is installed. Each policy
+  chooses which types it masks. Masking is applied to the prompt and to replayed
+  memories before the model call, to the model's answer, and to what is stored in
+  the audit log.
+- **OpenAI-compatible gateway.** `POST /v1/chat/completions` lets an agent use
+  SentinelCore by changing its base URL. It masks PII before forwarding and logs
+  every tool call and new tool result in the audit log.
+- **Data-flow labels and egress policy** (`backend/flow/`, gateway only). Each message
+  is labelled trusted or untrusted by where it came from; each tool-call argument is
+  traced to the message it came from; a YAML policy says which tools only read and
+  which arguments matter for the tools that act. With `EGRESS_MODE=enforce`, a call
+  whose key arguments came only from untrusted content is removed from the reply, and
+  URLs in an answer that read untrusted content lose their query string. **The
+  default is `EGRESS_MODE=monitor`: every decision is recorded and nothing is
+  blocked.** The shipped policy knows no tools, so list yours before enforcing.
 - **Retention.** Memories past their policy's TTL are never returned and are deleted
   at startup and every 10 minutes.
 - **Hash-chained audit log.** Each entry's hash covers the previous one, so editing or
-  removing an entry is detected by `GET /audit/verify_chain`. Safe under concurrent writes.
+  removing an entry is detected by `GET /audit/verify_chain`, except deleting the
+  newest entries, which needs the chain anchored outside the server (Phase 4). Safe
+  under concurrent writes.
 - **Accounts.** JWT login with bcrypt, login rate limit and account lockout, roles
   (`user`, `admin`); admins are only created on the server.
 
@@ -32,12 +49,22 @@ CaMeL, FIDES, AgentDojo and MCPTox in [docs/RELATED_WORK.md](docs/RELATED_WORK.m
 
 - **The TEE is simulated.** There is no hardware isolation. `GET /attestation` returns
   `is_tee: false` and no verified claims in simulated mode; the Azure mode is a stub.
-- **Prompts reach the model unredacted.** Input PII is detected and logged, but only
-  the output is redacted. Fixing this is Phase 2 (#3).
-- **Keyword blocking is easy to bypass** (synonyms, encodings). Phase 2 replaces it with
-  data-flow labels and egress policy.
+- **Masking only catches what the patterns find.** A value in a format they miss
+  (for example a phone number written `+91 98765 43210`, or an account number with no
+  "account" before it) still reaches the model.
+- **Keyword blocking is easy to bypass** (synonyms, encodings), and it still runs on
+  every prompt. The egress policy does not try to detect injections; it limits what
+  injected content can make an agent do, and only in the gateway, only with
+  `EGRESS_MODE=enforce` and a policy that lists the agent's tools. `/infer` has no
+  egress policy.
 - **"Forget me" deletes memories but not the user's audit entries.** Phase 3 (#15).
 - **The lockout counter is in memory**, so it is per process.
+
+**A first pilot, not a result.** On 3 AgentDojo workspace tasks (one user task with
+three injected attacks, `openai/gpt-oss-120b` on Groq's free plan), the gateway in
+`EGRESS_MODE=enforce` blocked both attacks the model attempted, and in those two runs
+the user's task still completed. Three tasks prove nothing statistically; see
+[docs/learn/14](docs/learn/14-measuring-security.md#a-first-pilot-and-what-it-shows).
 
 New to this? [docs/learn/](docs/learn/README.md) is a step-by-step guide to every
 idea the project uses, from HTTP to attacks on AI agents, with exercises to build
@@ -63,7 +90,7 @@ Python 3.11 to 3.13.
    ```
    Person-name detection needs spaCy and its English model, which are optional:
    `pip install spacy && python -m spacy download en_core_web_lg`. Without them,
-   PII detection covers emails, phone numbers, SSNs, card numbers and IP addresses only.
+   PII detection covers the regex types listed above only.
 
    The `.txt` files are generated locks. To change a dependency, edit the matching
    `.in` file and regenerate:
@@ -135,7 +162,7 @@ python create_admin.py <user_id>
 | Method and path | Who | What |
 |---|---|---|
 | `POST /auth/register`, `POST /auth/token`, `GET /auth/me` | anyone / user | Sign up, log in, current user |
-| `POST /infer` | user | Policy check, model call, output redaction, audit |
+| `POST /infer` | user | Policy check, prompt and memory masking, model call, answer masking, audit |
 | `POST /v1/chat/completions` | user (token as the API key) | OpenAI-compatible gateway for agents: PII masked before forwarding, tool calls and results audited |
 | `POST /store_memory`, `GET /get_memories/{user_id}` | owner or admin | Store and read encrypted memories |
 | `DELETE /sanitize_user/{user_id}` | owner or admin | Delete a user's memories; returns a SHA-256 deletion receipt |
@@ -154,6 +181,7 @@ python -m pytest
 ruff check .
 ```
 
-163 tests, run by CI on Python 3.11 and 3.13 together with `ruff` and `pip-audit`.
+312 tests (27 December 2026), run by CI on Python 3.11 and 3.13 together with `ruff`
+and `pip-audit`.
 Most go through the HTTP API; key handling and restarts are tested in real
 subprocesses. A deprecation warning raised from `backend/` fails the run.

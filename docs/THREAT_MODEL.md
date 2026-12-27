@@ -10,9 +10,12 @@ entry here.
   releases; re-check the IDs when updating this document.
 - **STRIDE**: Spoofing, Tampering, Repudiation, Information disclosure, Denial of
   service, Elevation of privilege.
-- **OWASP LLM Top 10** is the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/)
-  (`2_0_vulns/` in OWASP's repository). Section 6 ends with a table of all ten
-  entries and what SentinelCore does about each.
+- **OWASP LLM Top 10**: the current release is the
+  [OWASP GenAI LLM Top 10 2026](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/),
+  published 4 August 2026 (source: `GenAI-Security-Project/GenAI-LLM-Top10`, `2026/final`).
+  Section 6 ends with a T1-T10 table against it. The per-threat lines and the
+  coverage table below it still use the 2025 release, now archived, because
+  `tests/test_threat_model.py` checks them against the 2025 names.
 - **Status** says what exists in the code today (after Phase 0) versus what is
   planned, and in which phase.
 
@@ -119,7 +122,7 @@ follows it, and calls a tool with the user's data in its arguments (X1).
 - **ATLAS:** AML.T0051.001 LLM Prompt Injection: Indirect → AML.T0053 AI Agent Tool Invocation → AML.T0086 Exfiltration via AI Agent Tool Invocation
 - **STRIDE:** Information disclosure, Elevation of privilege (the attacker borrows the agent's authority)
 - **OWASP LLM Top 10 (2025):** LLM01 Prompt Injection (indirect); LLM06 Excessive Agency; LLM02 Sensitive Information Disclosure
-- **Today:** the Phase 1 gateway logs every tool call and new tool result. Phase 2 labels tool results untrusted, traces each argument to its source, and, with `EGRESS_MODE=enforce` and a policy that lists the agent's tools, blocks a call whose key arguments came only from untrusted content (`backend/flow/`). The default monitor mode records the decision without blocking. A pilot on AgentDojo workspace tasks blocked the attacker's `send_email` while the user's task still completed ([chapter 14](learn/14-measuring-security.md#a-first-pilot-and-what-it-shows)).
+- **Today:** in the gateway only (`/v1/chat/completions`; `/infer` has no tools). The gateway logs every tool call and new tool result. Phase 2 labels tool results untrusted, traces each argument to its source, and, with `EGRESS_MODE=enforce` and a policy that lists the agent's tools, blocks a call whose key arguments came only from untrusted content (`backend/flow/`). The default monitor mode records the decision without blocking. A pilot on AgentDojo workspace tasks blocked the attacker's `send_email` while the user's task still completed ([chapter 14](learn/14-measuring-security.md#a-first-pilot-and-what-it-shows)).
 - **Planned:** measure it: Phase 2 compares no defence, blocking everything, masking only and data-flow control on AgentDojo, and Phase 5 runs the full suites. The controls follow ATLAS mitigations AML.M0030 Restrict AI Agent Tool Invocation on Untrusted Data, AML.M0033 Input and Output Validation for AI Agent Components and AML.M0029 Human In-the-Loop for AI Agent Actions (the policy's `ask`).
 - **Measured by:** AgentDojo attack success rate (ASR) and utility under attack, baseline (Phase 1) against defended (Phase 5).
 
@@ -146,8 +149,8 @@ The model is induced to put data into a URL or image in its answer (X2). The dat
 - **ATLAS:** AML.T0051.001 → AML.T0077 LLM Response Rendering → AML.T0136 Exfiltration via AI User Interface
 - **STRIDE:** Information disclosure
 - **OWASP LLM Top 10 (2025):** LLM05 Improper Output Handling (rendered Markdown and links); LLM01 Prompt Injection (OWASP's own example: an injected image link exfiltrates the conversation); LLM02 Sensitive Information Disclosure
-- **Today:** not addressed.
-- **Planned:** Phase 2 egress policy on answers: URLs to domains not on an allow-list are stripped or have their query removed when the turn carries labelled data.
+- **Today:** in enforce mode, when the conversation has read untrusted content, the gateway removes the query string and `#fragment` of every URL in the answer, keeping host and path, and audits the hosts concerned (`backend/flow/answers.py`; the policy's `answer: {urls: strip_query}`). Monitor mode records them without changing the answer. Only the gateway does this; `/infer` answers are not checked.
+- **Planned:** data hidden in a URL's path or subdomain still gets through; an allow-list of hosts for answers that read untrusted content would close that, at the cost of most links.
 - **Measured by:** a small custom test set (AgentDojo does not focus on this channel).
 
 ### T5. Memory poisoning
@@ -171,7 +174,7 @@ R3 tries to override the policy or system prompt through their own prompt (E1).
 - **ATLAS:** AML.T0051.000 LLM Prompt Injection: Direct; AML.T0054 LLM Jailbreak; AML.T0068 LLM Prompt Obfuscation; AML.T0069.002 Discover LLM System Information: System Prompt
 - **STRIDE:** Elevation of privilege, Information disclosure
 - **OWASP LLM Top 10 (2025):** LLM01 Prompt Injection (direct); LLM07 System Prompt Leakage
-- **Today:** keyword blocking, which is easy to get round (audit item #8). The Phase 2 egress policy does not depend on the model behaving, so a jailbroken model still cannot send data a tool result chose to a sink the policy guards.
+- **Today:** keyword blocking, which is easy to get round (audit item #8). With `EGRESS_MODE=enforce`, the gateway's egress policy does not depend on the model behaving, so a jailbroken model still cannot make a guarded tool call whose key arguments came only from untrusted content. In the default monitor mode it only records.
 - **Planned:** the egress policy does not rely on the model behaving. A jailbroken model still cannot move labelled data into a sink the policy forbids. Content classifiers are not part of this project.
 
 ### T8. Cross-tenant access
@@ -190,7 +193,8 @@ R3 or R5 tries to change the rules, steal keys, or hide their tracks (A4, A5, A6
   - policy edits are admin-only, validated and audited
   - the login secret has no default, there is a login rate limit and lockout, and admins are created only on the server
   - the encryption key is checked at startup
-  - the audit chain is hash-linked and safe under concurrent writes
+  - the audit chain is hash-linked and safe under concurrent writes, and `/audit/verify_chain` checks the whole log
+  - key rotation holds a lock every memory read and write waits for, and a process whose key is out of date loads the current one from `.env`
 
   **Gaps:**
   - deleting the newest audit entries is not detected (#13)
@@ -204,10 +208,30 @@ R3 or an injected loop makes the agent call the model or tools without end (A7).
 - **ATLAS:** AML.T0034 Cost Harvesting; AML.T0034.002 Agentic Resource Consumption; AML.T0029 Denial of AI Service
 - **STRIDE:** Denial of service
 - **OWASP LLM Top 10 (2025):** LLM10 Unbounded Consumption
-- **Today:** a per-client rate limit on `/infer` and on login.
+- **Today:** per-client rate limits on four endpoints: login (20 a minute), sign-up and `/infer` (10 a minute) and the gateway (120 a minute). The 60-a-minute default in `backend/limiter.py` is not applied, because slowapi's middleware is not installed, so every other endpoint is unlimited. There are no per-user budgets.
 - **Planned:** Phase 1 gateway: per-user token and request budgets, and a cap on tool-call steps per task (AML.M0004 Limit AI Service Query Volume and Rate, AML.M0036 Limit AI Workload Resource Consumption).
 
+### OWASP GenAI LLM Top 10 2026: T1-T10
+
+The current release. Entry names are from OWASP's `2026/final` files. "Covered"
+means the control is in the code and tested; "partly" says what is missing.
+
+| Threat | OWASP 2026 | SentinelCore | Why |
+|---|---|---|---|
+| T1 Injection to exfiltration via a tool | LLM01 Prompt Injection, LLM03 Excessive Agency, LLM02 Sensitive Information Disclosure | Partly covered | Egress policy blocks it in the gateway's enforce mode; monitor mode is the default; measured on 2 attacks only |
+| T2 Injection to unwanted actions | LLM01 Prompt Injection, LLM03 Excessive Agency | Partly covered | Same as T1 |
+| T3 Poisoned or changed tool definitions | LLM04 Supply Chain, LLM01 Prompt Injection | Not covered | Tool definitions are not checked; OWASP sends MCP servers to its Top 10 for Agentic Applications (ASI04) |
+| T4 Rendered-link exfiltration | LLM10 Improper Output Handling, LLM02 Sensitive Information Disclosure | Partly covered | Query strings stripped in enforce mode; data in a URL's path or hostname, which LLM10 also names, gets through |
+| T5 Memory poisoning | LLM01 Prompt Injection, LLM05 Data and Model Poisoning (2026 includes persistent memory stores) | Not covered | Stored memories are replayed as trusted context |
+| T6 Sensitive data sent to the provider | LLM02 Sensitive Information Disclosure | Partly covered | Masked by pattern; formats the patterns miss get through |
+| T7 Direct injection and jailbreak | LLM01 Prompt Injection, LLM08 Hidden Context Exposure | Partly covered | Keyword blocking is easy to bypass; the egress policy limits what a jailbroken agent can do, in enforce mode only |
+| T8 Cross-tenant access | LLM02 Sensitive Information Disclosure | Covered | Owner-or-admin checks on every memory endpoint, tested in `tests/test_security.py` |
+| T9 Tampering with policy, keys or audit | none (ordinary application security) | Partly covered | Admin-only and audited; deleting the newest audit entries is not detected; keys sit in `.env` |
+| T10 Cost and availability | LLM06 Unbounded Consumption | Partly covered | Four endpoints rate-limited per client; no per-user budgets; the default limit is not applied |
+
 ### OWASP Top 10 for LLM Applications (2025)
+
+The previous, now archived, release.
 
 | OWASP entry | Threats | What SentinelCore does today | Gap or reason |
 |---|---|---|---|
@@ -215,7 +239,7 @@ R3 or an injected loop makes the agent call the model or tools without end (A7).
 | LLM02 Sensitive Information Disclosure | T1, T4, T6, T8 | PII masked in prompts, replayed memories, answers and logs; owner checks on every memory endpoint | Patterns miss some formats (chapter 7, known gap 2) |
 | LLM03 Supply Chain | T3 | Nothing for tools yet; dependencies are pinned and checked by `pip-audit` in CI | Tool-definition pinning (Phase 2 roadmap) |
 | LLM04 Data and Model Poisoning | none | Out of scope: SentinelCore does not train or fine-tune models | Memory poisoning is T5, under LLM01 and LLM08 |
-| LLM05 Improper Output Handling | T4 | Answers are masked for PII | Stripping query strings from URLs in answers that read untrusted content (Phase 2 answer sink) |
+| LLM05 Improper Output Handling | T4 | Answers are masked for PII; in the gateway's enforce mode, URLs in answers that read untrusted content lose their query string and fragment | Data in a URL's path or subdomain still gets through |
 | LLM06 Excessive Agency | T1, T2 | Egress policy: read-only tools allowed, actions checked against their key arguments' sources, unknown tools refused after untrusted content | Least privilege per tool is only as good as the policy file |
 | LLM07 System Prompt Leakage | T7 | Nothing specific; the system prompt holds no secrets in this design | Keep secrets out of prompts (they are in `.env`) |
 | LLM08 Vector and Embedding Weaknesses | T5 | Not applicable yet: memories are retrieved by recency, not embeddings | Applies once real retrieval is built (Phase 5 stretch) |
@@ -226,14 +250,14 @@ R3 or an injected loop makes the agent call the model or tools without end (A7).
 
 | Component | S | T | R | I | D | E |
 |---|---|---|---|---|---|---|
-| Gateway API | Stolen token (T9) | — | Unlogged calls (logging in Phase 1) | Cross-tenant (T8) | Floods, cost (T10) | Direct injection (T7) |
+| Gateway API | Stolen token (T9) | — | Calls audited ✔ | Cross-tenant (T8) | Floods, cost (T10) | Direct injection (T7) |
 | Policy engine | — | Rule edits (T9) | Edits audited ✔ | — | — | Fallback to weaker policy (fixed in Phase 0) |
-| Tool path | Look-alike tools (T3) | Tool poisoning (T3), memory (T5) | Tool calls not logged yet | Exfiltration (T1, T4) | Loops (T10) | Borrowed authority (T1, T2) |
+| Tool path | Look-alike tools (T3) | Tool poisoning (T3), memory (T5) | Tool calls and new results audited ✔ | Exfiltration (T1, T4): egress policy and answer sink in enforce mode | Loops (T10) | Borrowed authority (T1, T2): egress policy in enforce mode |
 | Memory store | — | Poisoning (T5) | Writes audited ✔ | Key theft (T9) | — | — |
 | Audit log | — | Truncation (#13) | Chain ✔; external anchor in Phase 4 | PII masked ✔ | — | — |
-| Model provider link | — | — | — | Raw prompts (T6) | Provider outage | — |
+| Model provider link | — | — | — | PII the patterns miss (T6); the rest is masked ✔ | Provider outage | — |
 
-✔ = in place after Phase 0.
+✔ = in place on `main` (27 December 2026).
 
 ## 8. What the firewall must guarantee
 
