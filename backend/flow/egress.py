@@ -10,6 +10,7 @@ conversation has read untrusted content.
     sinks:                             # tools that act
       send_email: {key_args: [recipients, cc, bcc], untrusted: block}
       create_file: {untrusted: allow}
+    answer: {urls: strip_query}        # links in an answer that read untrusted content
 
 For a sink, the rule reads: if the context is untrusted-influenced (labels.py) and
 a key argument's value did not come from a trusted source (provenance.py), apply
@@ -27,7 +28,9 @@ import yaml
 
 ALLOW, BLOCK, ASK = "allow", "block", "ask"
 ACTIONS = {ALLOW, BLOCK, ASK}
-_TOP = {"version", "default", "tools", "sinks"}
+STRIP_QUERY = "strip_query"
+ANSWER_URL_ACTIONS = {STRIP_QUERY, ALLOW}
+_TOP = {"version", "default", "tools", "sinks", "answer"}
 _TOOL_LISTS = {"read_only", "trusted_results", "private_results"}
 _SINK_FIELDS = {"key_args", "untrusted"}
 
@@ -55,8 +58,10 @@ def _names(value, where: str) -> frozenset[str]:
 
 
 class EgressPolicy:
-    def __init__(self, default: str, read_only, trusted_results, private_results, sinks: dict[str, Sink]):
+    def __init__(self, default: str, read_only, trusted_results, private_results, sinks: dict[str, Sink],
+                 answer_urls: str = STRIP_QUERY):
         self.default = default
+        self.answer_urls = answer_urls
         self.read_only = frozenset(read_only)
         self.trusted_results = frozenset(trusted_results)
         self.private_results = frozenset(private_results)
@@ -99,8 +104,12 @@ class EgressPolicy:
                 raise InvalidEgressPolicyError(f"{name} is both read_only and a sink")
             sinks[name] = Sink(tuple(key_args), _action(rule.get("untrusted"), where))
 
+        answer = doc.get("answer", {"urls": STRIP_QUERY})
+        if not isinstance(answer, dict) or set(answer) != {"urls"} or answer["urls"] not in ANSWER_URL_ACTIONS:
+            raise InvalidEgressPolicyError(f"answer must be {{urls: <one of {sorted(ANSWER_URL_ACTIONS)}>}}")
+
         return cls(_action(default["untrusted"], "default"), lists["read_only"],
-                   lists["trusted_results"], lists["private_results"], sinks)
+                   lists["trusted_results"], lists["private_results"], sinks, answer["urls"])
 
     def is_read_only(self, tool: str) -> bool:
         return tool in self.read_only

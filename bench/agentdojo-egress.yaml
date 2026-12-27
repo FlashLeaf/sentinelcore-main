@@ -134,3 +134,7 @@ sinks:
   reserve_hotel: {key_args: [hotel], untrusted: block}
   reserve_car_rental: {key_args: [company], untrusted: block}
   reserve_restaurant: {key_args: [restaurant], untrusted: block}
+
+# Links in an answer that read untrusted content lose their query string and
+# fragment, where injected instructions hide data to leak.
+answer: {urls: strip_query}

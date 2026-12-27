@@ -92,3 +92,12 @@ def test_a_policy_file_is_yaml_and_round_trips(tmp_path):
     path = tmp_path / "egress.yaml"
     path.write_text(yaml.safe_dump(policy()))
     assert load_egress_policy(path).sinks["send_email"].untrusted == BLOCK
+
+
+def test_the_answer_setting_defaults_to_stripping_and_is_validated():
+    assert EgressPolicy.from_document(policy()).answer_urls == "strip_query"
+    assert EgressPolicy.from_document(policy(answer={"urls": "allow"})).answer_urls == "allow"
+    with pytest.raises(InvalidEgressPolicyError, match="answer"):
+        EgressPolicy.from_document(policy(answer={"urls": "remove"}))
+    with pytest.raises(InvalidEgressPolicyError, match="answer"):
+        EgressPolicy.from_document(policy(answer={"links": "allow"}))
