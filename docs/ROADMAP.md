@@ -69,7 +69,7 @@ Found in the code review of 23 December 2026:
 
 Found by comparing with a 2027 AI security engineering learning path:
 
-- [x] Map threats T1-T10 to the OWASP Top 10 for LLM Applications 2025 in [THREAT_MODEL.md](THREAT_MODEL.md), next to ATLAS and STRIDE, with a coverage table of all ten entries
+- [x] Map threats T1-T10 to the OWASP GenAI LLM Top 10 2026 (first done against the 2025 list, which 2026 renumbered) in [THREAT_MODEL.md](THREAT_MODEL.md), next to ATLAS and STRIDE, with a coverage table of all ten entries
 - [ ] Pin a hash of each tool definition and flag changed or new tools (threat T3, tool poisoning in MCP servers), as [chapter 10](learn/10-attacking-ai-agents.md#what-went-wrong-and-the-fix) promised for this phase
 - [ ] Replay recorded attacks through the gateway in CI, so a policy change that reopens one fails the build without calling a model
 
@@ -89,7 +89,7 @@ Found by comparing with a 2027 AI security engineering learning path:
 
 - [ ] Full AgentDojo and MCPTox runs, latency and cost overhead, limitations
 - [ ] Jailbreak and prompt-injection scanning of the gateway (garak or promptfoo), next to AgentDojo and MCPTox
-- [ ] Stretch, if time: real retrieval (embeddings and a vector store instead of the 5 newest memories), with a poisoned-document test (OWASP LLM08)
+- [ ] Stretch, if time: real retrieval (embeddings and a vector store instead of the 5 newest memories), with a poisoned-document test (OWASP LLM09:2026 Vector and Embedding Weaknesses)
 - [ ] Write-up, README, 3-minute demo video, CV and LinkedIn update
 
 ## Decisions made
