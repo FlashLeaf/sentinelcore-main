@@ -34,9 +34,9 @@ gpt-oss also bills reasoning tokens that are never saved, so the plan uses 10,00
 input and 4,000 output per episode. The pilot measures the real numbers; update
 `planned.json` from it before the full run.
 
-**The figures in `budget.json` are proposals** until Nayan approves them; each
-`reason` says so. Approving one means replacing that sentence with the decision and
-its date.
+**The figures in `budget.json` were approved by Nayan on 2026-12-28**, and each
+`reason` records it. A later change to an approved figure is a new pull request whose
+`reason` records the new decision and its date.
 
 An episode is one AgentDojo conversation. A run with injections plays every user
 task under every injection, plus each injection task on its own, in every arm:
