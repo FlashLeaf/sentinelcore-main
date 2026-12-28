@@ -30,6 +30,16 @@ jobs:
       - name: Check dependencies for known vulnerabilities
         run: pip-audit -r requirements.txt --progress-spinner off
 
+  cost-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Planned spend is priced and inside the approved budget
+        run: scripts/ci_cost_gate.sh
+
   lock-up-to-date:
     runs-on: ubuntu-latest
     steps:

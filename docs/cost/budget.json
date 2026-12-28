@@ -1,0 +1,50 @@
+{
+  "currency": "USD",
+  "hard_max": 10.0,
+  "hard_max_reason": "Approved by Nayan on 2026-12-28 (\"approve the budget and merge PR 43\"), after reviewing these figures: the $10 of OpenRouter credit planned for this project. No phase may plan more than that.",
+  "current_phase": "phase-2",
+  "phases": {
+    "phase-0": {
+      "ceiling": 0.0,
+      "approved": 0.0,
+      "reason": "Fixes and hardening; no paid service.",
+      "decided": "2026-12-28",
+      "status": "done"
+    },
+    "phase-1": {
+      "ceiling": 0.0,
+      "approved": 0.0,
+      "reason": "The gateway and the AgentDojo baseline pilot ran on Groq's free plan; nothing was paid.",
+      "decided": "2026-12-28",
+      "status": "done"
+    },
+    "phase-2": {
+      "ceiling": 5.0,
+      "approved": 1.0,
+      "reason": "Approved by Nayan on 2026-12-28 (\"approve the budget and merge PR 43\"), after reviewing these figures: $1.00 covers the step 6 pilot ($0.01) and the full banking comparison ($0.92) at the estimate in planned.json. The $5.00 ceiling matches the credit limit advised for the OpenRouter key.",
+      "decided": "2026-12-28",
+      "status": "current"
+    },
+    "phase-3": {
+      "ceiling": 0.0,
+      "approved": 0.0,
+      "reason": "AWS with Terraform and KMS. The gate cannot price infrastructure yet, so nothing can be planned here until AWS kinds and prices are added and a ceiling is approved.",
+      "decided": "2026-12-28",
+      "status": "planned"
+    },
+    "phase-4": {
+      "ceiling": 0.0,
+      "approved": 0.0,
+      "reason": "SIEM and Sigma detections, planned to run locally at no cost.",
+      "decided": "2026-12-28",
+      "status": "planned"
+    },
+    "phase-5": {
+      "ceiling": 10.0,
+      "approved": 0.0,
+      "reason": "Approved by Nayan on 2026-12-28 (\"approve the budget and merge PR 43\"), after reviewing these figures: a $10 ceiling with nothing approved. All four AgentDojo suites through four arms is about 3,900 episodes, roughly $6 at the phase 2 estimate; workspace's larger tools will raise that. Price it again from the pilot's measured tokens, and approve an amount before any run.",
+      "decided": "2026-12-28",
+      "status": "planned"
+    }
+  }
+}

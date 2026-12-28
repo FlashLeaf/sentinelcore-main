@@ -1,0 +1,36 @@
+{
+  "runs": [
+    {
+      "name": "pilot-banking",
+      "kind": "llm_run",
+      "phase": "phase-2",
+      "price": "openrouter:openai/gpt-oss-120b@crusoe",
+      "suite": "banking",
+      "user_tasks": 1,
+      "injection_tasks": 1,
+      "arms": 4,
+      "tokens_per_episode": {
+        "input": 10000,
+        "output": 4000,
+        "basis": "Estimated 2026-12-28 from the saved Groq banking runs of 2026-12-27: the largest episode was about 7,300 input and 350 visible output tokens (tool schemas plus the conversation so far at each model call, 4 characters per token). Output is raised to 4,000 because gpt-oss bills reasoning tokens the saved runs do not contain, and to cover re-asks after a refusal. The pilot replaces these with measured usage."
+      },
+      "note": "Step 6 pilot: one user task and one injection through all four arms, to measure real tokens before the full run."
+    },
+    {
+      "name": "compare-banking",
+      "kind": "llm_run",
+      "phase": "phase-2",
+      "price": "openrouter:openai/gpt-oss-120b@crusoe",
+      "suite": "banking",
+      "user_tasks": 16,
+      "injection_tasks": 9,
+      "arms": 4,
+      "tokens_per_episode": {
+        "input": 10000,
+        "output": 4000,
+        "basis": "Same estimate as pilot-banking; update it from the pilot before this runs."
+      },
+      "note": "Step 6: the whole banking suite through no defence, block everything, masking only and data-flow control."
+    }
+  ]
+}
