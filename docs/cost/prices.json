@@ -1,0 +1,9 @@
+{
+  "openrouter:openai/gpt-oss-120b@crusoe": {
+    "input_per_million": 0.05,
+    "output_per_million": 0.25,
+    "source": "https://openrouter.ai/api/v1/models/openai/gpt-oss-120b/endpoints (provider Crusoe, tag crusoe/bf16)",
+    "retrieved": "2026-12-28",
+    "note": "The runner pins this provider with --provider crusoe and allow_fallbacks false, so OpenRouter cannot route to a dearer one."
+  }
+}

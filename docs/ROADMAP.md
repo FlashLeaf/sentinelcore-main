@@ -66,6 +66,7 @@ Found in the code review of 23 December 2026:
 - [x] The answer sink: strip query strings from URLs in answers that read untrusted content ([chapter 11](learn/11-the-data-flow-firewall.md#in-the-code))
 - [x] Redact input before it reaches the model (#3): done by prompt masking in Phase 1
 - [ ] Compare no defence, block-everything and data-flow control on AgentDojo
+- [x] A cost gate in CI: every paid benchmark run is declared, priced from a dated source and inside an approved budget per phase ([cost.md](cost.md))
 
 Found by comparing with a 2027 AI security engineering learning path:
 
