@@ -181,10 +181,11 @@ python -m pytest
 ruff check .
 ```
 
-362 tests (2 January 2027), run by CI on Python 3.11 and 3.13 together with `ruff`
+367 tests (2 January 2027), run by CI on Python 3.11 and 3.13 together with `ruff`
 and `pip-audit`. Changes can be built and cross-checked by a team of Claude agents
 ([docs/agent-team.md](docs/agent-team.md)), after a `debate` skill decides the next
-small step against [docs/GOAL.md](docs/GOAL.md). Failures are written up without blame in
+small step against [docs/GOAL.md](docs/GOAL.md), and an `explain` skill writes each
+change up for interviews ([docs/daily-cycle.md](docs/daily-cycle.md)). Failures are written up without blame in
 [docs/LESSONS.md](docs/LESSONS.md), and paid runs follow
 [docs/runbooks/benchmark.md](docs/runbooks/benchmark.md). A cost gate (`python -I scripts/cost_check.py`) checks that every paid
 benchmark run is priced and inside an approved budget; see [docs/cost.md](docs/cost.md).

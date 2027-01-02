@@ -70,6 +70,7 @@ Found in the code review of 23 December 2026:
 - [x] An agent-team skill: a lead, workers in their own worktrees, and an independent reviewer, checker (with Playwright MCP) and monitor sharing one board ([agent-team.md](agent-team.md))
 - [x] A blameless [lessons-learned page](LESSONS.md) and a [runbook for the paid benchmark](runbooks/benchmark.md), built and cross-checked by the first agent-team run
 - [x] A `debate` skill that decides the next small step each day against [GOAL.md](GOAL.md): researcher, advocate, critic, moderator and judge, with a [decision record](decisions/README.md) per run
+- [x] An `explain` skill that writes each merged change up for interviews in [explained/](explained/README.md), checked against the code; the three skills form the [daily cycle](daily-cycle.md)
 
 Found by comparing with a 2027 AI security engineering learning path:
 
