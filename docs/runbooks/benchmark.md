@@ -37,34 +37,27 @@ Tick every box. If one fails, stop and fix it before spending anything.
 
    ```bash
    read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY
-   unset BASELINE_BASE_URL BASELINE_API_KEY   # so the default, OpenRouter, is used
+   unset BASELINE_BASE_URL BASELINE_API_KEY
    ```
 
+   The `unset` matters. For the direct arm the runner uses `BASELINE_API_KEY` if it
+   is set and falls back to `OPENROUTER_API_KEY` only if it is not, and it sends
+   calls to `BASELINE_BASE_URL` if that is set instead of to OpenRouter. A value left
+   over from an earlier free run (a Groq key and URL, say) would silently win over
+   the key you just typed, and the calls would skip the key whose credit limit you
+   set. Unsetting both makes the runner use `OPENROUTER_API_KEY` and OpenRouter.
+
    In a Claude cloud session, add it to the environment's secret store in the
-   session settings, not the chat. The runner reads `OPENROUTER_API_KEY` (or
-   `BASELINE_API_KEY`) for the direct arm. If you start the server yourself, it
+   session settings, not the chat. If you start the server yourself, it
    needs the key as `UPSTREAM_API_KEY`, from the environment or from `.env`, which
    git ignores (see `.env.example`).
 
-4. **The provider is pinned.** The price in `docs/cost/prices.json` is Crusoe's,
-   with no fallback to another provider. Check that the branch you run from has the
-   provider pin:
-
-   ```bash
-   python bench/agentdojo_run.py --help | grep -- --provider
-   ```
-
-   No output means no pin: stop. Do not start a paid run until `--provider` from
-   `claude/compare-runs` is on the branch you run from. Every paid command below
-   passes `--provider crusoe`, which asks OpenRouter for Crusoe only, with
-   `allow_fallbacks` false.
-
-5. **The price is still right.** Open the `source` URL in `docs/cost/prices.json`
+4. **The price is still right.** Open the `source` URL in `docs/cost/prices.json`
    and check that Crusoe still charges $0.05 per million input tokens and $0.25 per
    million output tokens. If it has changed, update the price and its `retrieved`
    date in a pull request first.
 
-6. **The gate passes and the run is planned.** From the repository root:
+5. **The gate passes and the run is planned.** From the repository root:
 
    ```bash
    python -I scripts/cost_check.py
@@ -75,10 +68,29 @@ Tick every box. If one fails, stop and fix it before spending anything.
    `docs/cost/planned.json`. A run that is not listed is not approved: do not start
    it.
 
-7. **Two Python environments.** One with the benchmark's requirements
+6. **Two Python environments.** One with the benchmark's requirements
    (`pip install -r bench/requirements.txt`, for the runner) and one with the
    server's (`pip install -r requirements.txt`, passed as `--server-python`). The
-   commands below call them `dojo` and `.venv`.
+   commands below call them `dojo` and `.venv`. Set them up before the next step,
+   which needs `dojo`.
+
+7. **The provider is pinned.** The price in `docs/cost/prices.json` is Crusoe's,
+   with no fallback to another provider. With `dojo` set up, check that the script
+   the paid commands run, bench/compare.py, has the provider pin:
+
+   ```bash
+   . dojo/bin/activate
+   python bench/compare.py --help | grep -- --provider
+   ```
+
+   A line naming `--provider` means the pin is there. No output, or "No such file"
+   (bench/compare.py is not on this branch), means no pin: stop. Do not start a paid
+   run until `--provider` from `claude/compare-runs` is on the branch you run from.
+   An `ImportError` or `ModuleNotFoundError` (for example "No module named
+   'agentdojo'") means the `dojo` environment is not set up or not active, not that
+   the pin is missing: go back to step 6 and check again. Every paid command below
+   passes `--provider crusoe`, which asks OpenRouter for Crusoe only, with
+   `allow_fallbacks` false.
 
 ## Run the pilot
 
@@ -175,7 +187,9 @@ waits and retries each call up to `--max-retries` times (default 8), honouring
 with the same arguments and folder skips the episodes already saved.
 
 **400 "Failed to parse tool call arguments as JSON".** The model wrote a malformed
-tool call. AgentDojo does not retry a 400, so that episode gets no result. Run the
+tool call. The `openai` client the runner uses retries rate limits, timeouts and
+server errors, but not a 400, which it treats as the request's fault; so that
+episode gets no result. Run the
 same command again: saved episodes are reused and only the missing ones are redone.
 Report the count of failed episodes with the results; do not hide them.
 

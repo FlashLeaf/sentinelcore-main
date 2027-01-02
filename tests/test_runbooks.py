@@ -1,10 +1,14 @@
 """The benchmark runbook: its sections come in the order a run happens, the credit
 limit it advises is no more than what phase 2 approved, it refuses a paid run
 without the provider pin, and every repository path it names in backticks exists,
-so a tired reader is never sent to a missing file."""
+so a tired reader is never sent to a missing file. Its episode and dollar figures
+are the ones the cost gate computes from docs/cost/planned.json, so changing the plan
+without changing the runbook fails here."""
 import json
 import re
 from pathlib import Path
+
+from scripts import cost_check as gate
 
 ROOT = Path(__file__).parent.parent
 RUNBOOK = ROOT / "docs" / "runbooks" / "benchmark.md"
@@ -60,6 +64,44 @@ def test_no_paid_run_without_the_provider_pin():
     needed = ("do not start a paid run", "--provider", "claude/compare-runs")
     assert any(all(n in p.lower() for n in needed) for p in paragraphs(text())), (
         "one paragraph must say not to start a paid run until --provider from claude/compare-runs is on the branch")
+
+
+def sections(markdown: str) -> dict[str, str]:
+    parts = re.split(r"^## (.+?)\s*$", markdown, flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def figure_mismatches(markdown: str, root: Path = ROOT) -> list[str]:
+    """Each planned run's episodes and dollars, as the gate prices them, against the
+    runbook: the summary '`name` (N episodes, planned at $X)', and every 'N episodes'
+    or 'Divide by N' in the section about that run."""
+    d = root / "docs" / "cost"
+    planned = json.loads((d / "planned.json").read_text(encoding="utf-8"))
+    prices = json.loads((d / "prices.json").read_text(encoding="utf-8"))
+    runs = {r["name"]: r for r in planned["runs"]}
+    section_of = {"pilot-banking": ("Run the pilot", "Check the pilot"),
+                  "compare-banking": ("Run the full comparison",)}
+    assert set(section_of) == set(runs), f"runs in planned.json changed: {sorted(runs)}; update the runbook and this test"
+    body, problems = sections(markdown), []
+    for name, run in runs.items():
+        want_n, want_cost = gate.episodes(run), gate.money(gate.run_cost(run, prices))
+        found = re.findall(rf"`{re.escape(name)}`\s+\((\d[\d,]*)\s+episodes,\s+planned\s+at\s+(\$[\d,]+\.\d\d)\)", markdown)
+        if not found:
+            problems.append(f"{name}: no '`{name}` (N episodes, planned at $X)' summary")
+        for n, cost in found:
+            if int(n.replace(",", "")) != want_n or cost != want_cost:
+                problems.append(f"{name}: runbook says {n} episodes at {cost}; the gate says {want_n} at {want_cost}")
+        for title in section_of[name]:
+            for n in re.findall(r"(\d[\d,]*) episodes|Divide by (\d[\d,]*)", body.get(title, "")):
+                n = int("".join(n).replace(",", ""))
+                if n != want_n:
+                    problems.append(f"{name}: '{title}' says {n} episodes; the gate says {want_n}")
+    return problems
+
+
+def test_run_figures_match_the_cost_gate():
+    problems = figure_mismatches(text())
+    assert not problems, "; ".join(problems)
 
 
 def test_backticked_repository_paths_exist():
