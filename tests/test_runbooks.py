@@ -117,3 +117,28 @@ def test_path_check_recognises_paths_and_skips_model_ids_and_urls():
     assert not looks_like_repo_path("openai/gpt-oss-120b")
     assert not looks_like_repo_path("https://openrouter.ai/settings/keys")
     assert not looks_like_repo_path("python -I scripts/cost_check.py")
+
+
+def steps(section: str) -> list[str]:
+    """The numbered steps of a section, each with its indented text and code."""
+    return [s for s in re.split(r"^(?=\d+\. )", section, flags=re.M) if re.match(r"\d+\. ", s)]
+
+
+def test_pin_check_does_not_blame_a_missing_environment():
+    """bench/compare.py imports only the standard library and runs the runner as its
+    own process, so its --help works in any Python: an import error cannot come from
+    it, and the pin check must not tell the reader how to read one."""
+    pin = [s for s in steps(sections(text())["Before you start"]) if "compare.py --help" in s]
+    assert len(pin) == 1, "one step must check bench/compare.py --help for --provider"
+    assert not re.search(r"ImportError|ModuleNotFoundError|No module named", pin[0]), (
+        "the pin check step must not say an import error means the environment is not set up")
+
+
+def test_environment_is_checked_with_an_agentdojo_import():
+    before = steps(sections(text())["Before you start"])
+    env = [s for s in before if 'python -c "import agentdojo"' in s]
+    assert len(env) == 1, 'one step must check the dojo environment with python -c "import agentdojo"'
+    assert "dojo/bin/activate" in env[0] and "No module named 'agentdojo'" in env[0]
+    made = [s for s in before if "python -m venv dojo" in s]
+    assert made and before.index(made[0]) < before.index(env[0]), (
+        "the step that creates dojo must come before the step that checks it")

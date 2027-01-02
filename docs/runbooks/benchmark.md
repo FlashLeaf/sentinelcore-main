@@ -68,15 +68,32 @@ Tick every box. If one fails, stop and fix it before spending anything.
    `docs/cost/planned.json`. A run that is not listed is not approved: do not start
    it.
 
-6. **Two Python environments.** One with the benchmark's requirements
-   (`pip install -r bench/requirements.txt`, for the runner) and one with the
-   server's (`pip install -r requirements.txt`, passed as `--server-python`). The
-   commands below call them `dojo` and `.venv`. Set them up before the next step,
-   which needs `dojo`.
+6. **Two Python environments.** One, `dojo`, with the benchmark's requirements, for
+   the runner; one, `.venv`, with the server's, passed as `--server-python`. From the
+   repository root:
 
-7. **The provider is pinned.** The price in `docs/cost/prices.json` is Crusoe's,
-   with no fallback to another provider. With `dojo` set up, check that the script
-   the paid commands run, bench/compare.py, has the provider pin:
+   ```bash
+   python -m venv dojo && . dojo/bin/activate
+   pip install -r bench/requirements.txt
+   deactivate
+   python -m venv .venv && .venv/bin/pip install -r requirements.txt
+   ```
+
+7. **The benchmark environment is set up.** With `dojo` active, check that AgentDojo
+   imports:
+
+   ```bash
+   . dojo/bin/activate
+   python -c "import agentdojo"
+   ```
+
+   It must print nothing and exit with status 0 (`echo $?` prints `0`). If it prints
+   `ModuleNotFoundError: No module named 'agentdojo'`, the environment is not set up
+   or not active: go back to step 6.
+
+8. **The provider is pinned.** The price in `docs/cost/prices.json` is Crusoe's,
+   with no fallback to another provider. Check that the script the paid commands
+   run, bench/compare.py, has the provider pin:
 
    ```bash
    . dojo/bin/activate
@@ -86,11 +103,8 @@ Tick every box. If one fails, stop and fix it before spending anything.
    A line naming `--provider` means the pin is there. No output, or "No such file"
    (bench/compare.py is not on this branch), means no pin: stop. Do not start a paid
    run until `--provider` from `claude/compare-runs` is on the branch you run from.
-   An `ImportError` or `ModuleNotFoundError` (for example "No module named
-   'agentdojo'") means the `dojo` environment is not set up or not active, not that
-   the pin is missing: go back to step 6 and check again. Every paid command below
-   passes `--provider crusoe`, which asks OpenRouter for Crusoe only, with
-   `allow_fallbacks` false.
+   Every paid command below passes `--provider crusoe`, which asks OpenRouter for
+   Crusoe only, with `allow_fallbacks` false.
 
 ## Run the pilot
 
@@ -142,8 +156,9 @@ the branch you run from.
 ## Run the full comparison
 
 The whole banking suite: 16 user tasks, 9 injections, 4 arms, 612 episodes. Repeat
-the checks in [Before you start](#before-you-start) (credit, key limit, provider pin,
-price, gate), then:
+the checks in [Before you start](#before-you-start), in its order: credit (step 1),
+key limit (2), key in the environment with `BASELINE_*` unset (3), price (4), gate
+(5), benchmark environment (7) and provider pin (8). Then:
 
 ```bash
 . dojo/bin/activate
