@@ -82,7 +82,9 @@ python -I scripts/cost_check.py
 
 - **It does not stop a script from spending.** It checks the plan; a person can still
   run the benchmark with other arguments. The backstop is the credit limit on the
-  OpenRouter key: set it to the phase ceiling ($5) or lower.
+  OpenRouter key: set it no higher than the current phase's `approved` amount (today
+  $1.00), not its ceiling, so the key stops before spending passes what was approved.
+  [runbooks/benchmark.md](runbooks/benchmark.md) has the steps.
 - **It trusts the token estimate.** A model that thinks for longer than planned costs
   more. The pilot exists to measure it before the full run.
 - **It does not read the provider's bill.** Compare the OpenRouter activity page with

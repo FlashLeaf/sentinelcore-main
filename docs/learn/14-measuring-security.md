@@ -89,7 +89,8 @@ write-up says so, and Phase 5 tries attacks aimed at the gateway's own rules.
 
 Report what the defence costs: added **latency** per request, extra **model calls**,
 and money. Benchmark runs cost real money, so the project sets a hard spending limit
-at the provider (US$25 for Phase 1, US$50 overall) and starts on a small fixed subset.
+at the provider, no higher than the approved budget in `docs/cost/budget.json`
+(see `docs/cost.md`), and starts on a small fixed subset.
 
 ## In the code
 

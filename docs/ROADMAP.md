@@ -68,6 +68,7 @@ Found in the code review of 23 December 2026:
 - [ ] Compare no defence, block-everything and data-flow control on AgentDojo
 - [x] A cost gate in CI: every paid benchmark run is declared, priced from a dated source and inside an approved budget per phase ([cost.md](cost.md))
 - [x] An agent-team skill: a lead, workers in their own worktrees, and an independent reviewer, checker (with Playwright MCP) and monitor sharing one board ([agent-team.md](agent-team.md))
+- [x] A blameless [lessons-learned page](LESSONS.md) and a [runbook for the paid benchmark](runbooks/benchmark.md), built and cross-checked by the first agent-team run
 
 Found by comparing with a 2027 AI security engineering learning path:
 
@@ -98,4 +99,4 @@ Found by comparing with a 2027 AI security engineering learning path:
 
 - **Language: Python.** The gateway grows out of the existing SentinelCore code, AgentDojo and MCPTox are Python, and one language keeps the 12 weeks realistic. Go is revisited only if Phase 5 shows the gateway's latency is a real problem.
 - **Benchmark model: `openai/gpt-oss-120b` on OpenRouter, pinned to the Crusoe provider** (revised December 2026). An open-weight model can be rerun by anyone, on any host, after a hosted model is retired; pinning the provider (`--provider crusoe`, no fallbacks) keeps reruns on the same host. It costs about $0.05 per million input tokens and $0.25 per million output tokens, so a full suite through all four arms costs a few dollars, and Crusoe meets the account's zero-data-retention setting. Development runs use the same model on Groq's free plan. The original plan, a dated OpenAI "mini" model that AgentDojo supports, would have made our numbers directly comparable with AgentDojo's published ones; a small run on `gpt-4o-mini-2024-07-18` can still give that comparison later.
-- **Spending cap: US$25 for Phase 1, US$50 for the whole project.** Set as a hard limit in the provider's billing settings, not just tracked. Runs start on a fixed subset of AgentDojo tasks; the full suite runs only once the subset gives stable numbers.
+- **Spending cap:** set in [cost/budget.json](cost/budget.json) per phase and capped by `hard_max` ($10), checked in CI by the cost gate ([cost.md](cost.md)). The provider key's credit limit is set no higher than the current phase's approved amount, so the cap is enforced at the provider, not just tracked. Runs start on a fixed subset of AgentDojo tasks; the full suite runs only once the subset gives stable numbers.

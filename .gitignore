@@ -94,3 +94,6 @@ runs/
 .agent-board/
 .playwright-mcp/
 .claude/worktrees/
+
+# The benchmark's Python environment (docs/runbooks/benchmark.md)
+dojo/
