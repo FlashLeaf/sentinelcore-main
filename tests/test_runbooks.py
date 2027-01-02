@@ -149,7 +149,27 @@ def test_pip_install_runs_before_the_key_is_in_the_shell():
     runs pip install may come after the step that puts the API key in the shell."""
     before = steps(sections(text())["Before you start"])
     installs = [i for i, s in enumerate(before) if "pip install" in s]
-    keys = [i for i, s in enumerate(before) if "OPENROUTER_API_KEY" in s or "read -rs" in s]
+    sets_key = re.compile(r"read -rs|export OPENROUTER_API_KEY|OPENROUTER_API_KEY=")
+    keys = [i for i, s in enumerate(before) if sets_key.search(s)]
     assert installs and keys, "Before you start must install the environments and set the key"
     assert max(installs) < min(keys), (
         f"step {max(installs) + 1} runs pip install after step {min(keys) + 1} sets the key")
+
+
+def test_step_3_first_checks_the_shell_holds_no_key():
+    """A key left in the shell (a profile, an earlier run, or UPSTREAM_API_KEY from
+    .env) would be readable by the install scripts step 3 runs, so step 3 checks for
+    one before installing anything."""
+    step3 = steps(sections(text())["Before you start"])[2]
+    check = "printenv OPENROUTER_API_KEY UPSTREAM_API_KEY BASELINE_API_KEY"
+    assert check in step3, f"step 3 must check `{check}` prints nothing"
+    assert step3.index(check) < step3.index("pip install -r"), "the printenv check must come before pip install"
+    assert ".env" in step3 and "UPSTREAM_API_KEY" in step3
+
+
+def test_cloud_session_key_is_described_as_proxy_injected():
+    """In a Claude cloud session the key saved through the credential form is added by
+    the network proxy, not put in a secret store the shell reads."""
+    t = text()
+    assert "secret store in the session settings" not in " ".join(t.split())
+    assert "OPENROUTER_API_KEY=proxy-injected" in t

@@ -34,7 +34,25 @@ Tick every box. If one fails, stop and fix it before spending anything.
    the runner; one, `.venv`, with the server's, passed as `--server-python`. Make
    them now, before the key is in the shell (step 5): a package's install or build
    script can read the environment, so `pip install` must never run in a shell that
-   holds the key. From the repository root:
+   holds the key. First check that this shell holds none. From the repository root:
+
+   ```bash
+   printenv OPENROUTER_API_KEY UPSTREAM_API_KEY BASELINE_API_KEY
+   grep -q '^UPSTREAM_API_KEY=.' .env 2>/dev/null && echo "key in .env"
+   ```
+
+   Both must print nothing. If `printenv` prints anything, a key is in this shell,
+   from your shell profile (such as `~/.bashrc`) or left over from an earlier run:
+   remove it from the profile, open a new shell, and check again. If the second
+   line prints `key in .env`, `.env` holds a real `UPSTREAM_API_KEY`: remove its
+   value before installing, and put it back, if you need it, only after step 4.
+   The second line only says whether a value is there; do not open or print `.env`
+   to look.
+
+   In a Claude cloud session, do this step before you save the key in the session
+   (see step 5).
+
+   Then make the environments:
 
    ```bash
    python -m venv dojo && . dojo/bin/activate
@@ -72,10 +90,21 @@ Tick every box. If one fails, stop and fix it before spending anything.
    the key you just typed, and the calls would skip the key whose credit limit you
    set. Unsetting both makes the runner use `OPENROUTER_API_KEY` and OpenRouter.
 
-   In a Claude cloud session, add it to the environment's secret store in the
-   session settings, not the chat. If you start the server yourself, it
-   needs the key as `UPSTREAM_API_KEY`, from the environment or from `.env`, which
-   git ignores (see `.env.example`).
+   In a Claude cloud session it works differently. Save the key through the
+   session's secure credential form, never in the chat, and only after steps 3 and
+   4. The key is then not put in the shell: the session's network proxy adds it to
+   HTTPS requests to `openrouter.ai` as they leave. An install script cannot read
+   it, but any process in the session can make calls that spend it, so the $1.00
+   credit limit from step 2 is what caps a process that calls OpenRouter with it.
+   Scripts there pass a placeholder instead of the key, with the `unset` above:
+
+   ```bash
+   export OPENROUTER_API_KEY=proxy-injected
+   unset BASELINE_BASE_URL BASELINE_API_KEY
+   ```
+
+   If you start the server yourself, it needs the key as `UPSTREAM_API_KEY`, from
+   the environment or from `.env`, which git ignores (see `.env.example`).
 
 6. **The price is still right.** Open the `source` URL in `docs/cost/prices.json`
    and check that Crusoe still charges $0.05 per million input tokens and $0.25 per
@@ -220,6 +249,8 @@ not continue until it does.
 `DATABASE_ENCRYPTION_KEY` and a `SECRET_KEY` of at least 32 random characters (see
 `backend/config.py` and the README). The comparison creates its own keys for each
 arm; if it reports that the server stopped, read that arm's server log it names.
+If you follow the README's setup, which runs `pip install`, do it in a shell
+without the key, after the check in step 3.
 If you start a server yourself, create the keys with `python generate_key.py`, and
 set `UPSTREAM_BASE_URL=https://openrouter.ai/api/v1` and `UPSTREAM_API_KEY` so the
 gateway can reach the model; `EGRESS_MODE` must be `monitor` or `enforce`.
