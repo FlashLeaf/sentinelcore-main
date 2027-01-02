@@ -161,10 +161,20 @@ def test_step_3_first_checks_the_shell_holds_no_key():
     .env) would be readable by the install scripts step 3 runs, so step 3 checks for
     one before installing anything."""
     step3 = steps(sections(text())["Before you start"])[2]
-    check = "printenv OPENROUTER_API_KEY UPSTREAM_API_KEY BASELINE_API_KEY"
+    check = "env | grep -oE '^(OPENROUTER|UPSTREAM|BASELINE|OPENAI)_API_KEY='"
     assert check in step3, f"step 3 must check `{check}` prints nothing"
-    assert step3.index(check) < step3.index("pip install -r"), "the printenv check must come before pip install"
+    assert step3.index(check) < step3.index("pip install -r"), "the key check must come before pip install"
     assert ".env" in step3 and "UPSTREAM_API_KEY" in step3
+
+
+def test_no_command_in_the_runbook_prints_a_key():
+    """The check for a key must not show the key: printenv and a plain grep of .env
+    print the value into scrollback, logs and transcripts. Only names may be printed."""
+    body = text()
+    assert "printenv" not in body, "printenv prints a key's value; print only the names"
+    for line in body.splitlines():
+        if ".env" in line and "grep" in line and "_API_KEY" in line:
+            assert "grep -q" in line, f"this grep would print the key: {line.strip()}"
 
 
 def test_cloud_session_key_is_described_as_proxy_injected():

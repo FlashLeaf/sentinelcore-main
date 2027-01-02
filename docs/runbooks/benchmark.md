@@ -37,14 +37,16 @@ Tick every box. If one fails, stop and fix it before spending anything.
    holds the key. First check that this shell holds none. From the repository root:
 
    ```bash
-   printenv OPENROUTER_API_KEY UPSTREAM_API_KEY BASELINE_API_KEY
-   grep -q '^UPSTREAM_API_KEY=.' .env 2>/dev/null && echo "key in .env"
+   env | grep -oE '^(OPENROUTER|UPSTREAM|BASELINE|OPENAI)_API_KEY='
+   grep -qE '^ *(export +)?(UPSTREAM|OPENAI)_API_KEY *= *[^ ]' .env 2>/dev/null && echo "key in .env"
    ```
 
-   Both must print nothing. If `printenv` prints anything, a key is in this shell,
+   Both must print nothing. They print only the names of keys that are set, never a
+   value, so it is safe to run them where others can see. If the first line prints a
+   name (for example `OPENROUTER_API_KEY`, followed by `=`), that key is in this shell,
    from your shell profile (such as `~/.bashrc`) or left over from an earlier run:
    remove it from the profile, open a new shell, and check again. If the second
-   line prints `key in .env`, `.env` holds a real `UPSTREAM_API_KEY`: remove its
+   line prints `key in .env`, `.env` holds a real `UPSTREAM_API_KEY` or `OPENAI_API_KEY`: remove its
    value before installing, and put it back, if you need it, only after step 4.
    The second line only says whether a value is there; do not open or print `.env`
    to look.

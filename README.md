@@ -181,7 +181,7 @@ python -m pytest
 ruff check .
 ```
 
-353 tests (2 January 2027), run by CI on Python 3.11 and 3.13 together with `ruff`
+356 tests (2 January 2027), run by CI on Python 3.11 and 3.13 together with `ruff`
 and `pip-audit`. Changes can be built and cross-checked by a team of Claude agents
 ([docs/agent-team.md](docs/agent-team.md)). Failures are written up without blame in
 [docs/LESSONS.md](docs/LESSONS.md), and paid runs follow
