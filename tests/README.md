@@ -10,7 +10,7 @@ and a copy of `rules.json`, so tests never touch your real data or policy file.
 Most tests go through the HTTP API with FastAPI's `TestClient`; startup and restart
 behaviour (missing or wrong keys) runs the app in real subprocesses.
 
-Every one of the 32 test files is listed here. Values that look like personal
+Every one of the 33 test files is listed here. Values that look like personal
 data (names, Aadhaar numbers, card numbers) are made up.
 
 **Core and API**
@@ -58,6 +58,7 @@ data (names, Aadhaar numbers, card numbers) are made up.
 | `test_flow_labels.py` | Each message labelled by source and sensitivity; labels joined as data flows |
 | `test_flow_provenance.py` | Each tool-call argument traced to the user's text, a tool result, or nowhere |
 | `test_flow_enforce.py` | Allow, block or ask for each proposed tool call, including the pilot's attacks |
+| `test_debate_skill.py` | The debate skill: every role defined, no debater can change the project, only the researcher reads the web, the judge decides against `docs/GOAL.md` |
 | `test_egress_policy.py` | The egress policy file: strict validation, every AgentDojo tool classified once, key arguments are real parameters |
 | `test_flow_answers.py` | URL query strings and fragments removed from answers; only hosts reported |
 
