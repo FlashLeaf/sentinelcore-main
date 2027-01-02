@@ -35,11 +35,15 @@ one writer, so parallel agents never overwrite each other:
   board.md                 lead:     goal, then one row per item: id | title | files | status | round
   monitor.md               monitor:  findings, newest first
   items/<id>/plan.md       lead:     what to build, acceptance criteria, the files allowed
-  items/<id>/work.md       worker:   what it did, its branch and commit, the test evidence
+  items/<id>/work.md       lead:     the worker's report, saved from its final message
   items/<id>/diff.patch    lead:     the item's diff, written for the reviewer
   items/<id>/review.md     reviewer: verdict and findings
   items/<id>/check.md      checker:  every command run, its output, verdict
 ```
+
+A worker runs in its own worktree and cannot write outside it, so it puts its report in
+its final message and the lead saves it as `work.md`. Reviewers, checkers and the
+monitor are not in a worktree and write their own files.
 
 Statuses: `planned`, `working`, `verifying`, `changes-needed`, `done`, `stopped`.
 **Only the lead changes a status.** A `<run-id>` is the date and a short slug, for
@@ -56,15 +60,19 @@ example `2027-01-02-lessons-page`.
    them one item or run them one after the other. Write `board.md` and each
    `plan.md`. A change that is one item still gets a reviewer and a checker.
 3. **Dispatch.** Start one `team-worker` per ready item, in parallel, each with
-   `isolation: "worktree"` and in the background. Give each the absolute path of its
-   `plan.md` and of the file it writes. Then start `team-monitor`.
+   `isolation: "worktree"` and in the background, and give each the absolute path of
+   its `plan.md`. A new worktree starts from the default branch, not from this
+   session's branch: if the item needs work that is only on this branch, the plan
+   must tell the worker to merge that branch first. A later round's worker starts by
+   fast-forwarding to the previous round's branch. Then start `team-monitor`.
 4. **Verify.** When a worker finishes, write its `diff.patch`, then start
    `team-reviewer` and `team-checker` for that item in parallel. Give them the plan,
    the diff and the worktree path, never the worker's reasoning.
 5. **Decide.** Read `review.md` and `check.md` yourself, and confirm any finding
    before acting on it: reviewers can be wrong. Each finding is blocking or optional.
-   Blocking findings send the item back as `changes-needed` to a fresh worker with
-   the findings. After two rounds, stop the item and ask the user.
+   Blocking findings go into a "Round N" section of `plan.md`, and the item goes back
+   as `changes-needed` to a fresh worker. After two rounds, stop the item and ask the
+   user; a third round needs their yes.
 6. **Integrate.** Merge the finished items' branches into this session's branch, run
    the full suite once more (`python -m pytest`, `ruff check .`,
    `python -I scripts/cost_check.py`), and open the pull request. Its body keeps the

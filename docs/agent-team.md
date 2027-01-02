@@ -53,6 +53,18 @@ Every tool above is also an attack surface, the same one SentinelCore defends:
   the pages its plan names, and its tool list leaves out `browser_evaluate` and
   `browser_run_code_unsafe`, which run arbitrary code in the page.
 
+## What the first trial showed
+
+The skill was tried on 2 January 2027 on two documentation items: a lessons-learned
+page and a runbook for the paid benchmark. Two workers, two reviewers, two checkers and
+one monitor found eight real problems before anything was merged, four of them in the
+lead's own plans: a budget limit advised too high, a provider pin assumed on the wrong
+branch, a "fact" about the gateway that was only on an unmerged branch, and a claim
+about an error that cannot happen. Reviewer and checker flagged the same lines
+independently more than once. The trial also changed the skill: workers report in
+their final message because a worktree cannot write to the board, a worktree starts
+from the default branch, and a third round needs the user's yes.
+
 ## What it does not do
 
 - It does not make the agents right. It makes them disagree where they can, so the
