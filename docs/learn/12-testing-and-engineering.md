@@ -60,7 +60,7 @@ already says what.
 
 ## In the code
 
-**Tests** (`tests/`, 339 on 2 January 2027). `tests/README.md` maps each test
+**Tests** (`tests/`, 356 on 2 January 2027). `tests/README.md` maps each test
 file to what it protects. Patterns worth copying:
 
 - `tests/conftest.py` points `DATABASE_URL` at a test database **before** importing
