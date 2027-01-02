@@ -45,3 +45,28 @@ def test_every_backticked_path_on_the_page_exists():
     assert paths
     missing = [p for p in paths if not (ROOT / p).exists()]
     assert not missing, f"docs/LESSONS.md cites paths that do not exist: {missing}"
+
+
+def cited_tests_missing(text: str) -> list[str]:
+    """Each backticked `test_...` name must be defined in the .py file cited just before
+    it on the page, so renaming or deleting a test makes the page fail."""
+    missing = []
+    current_file = None
+    for token in re.findall(r"`([^`\n]+)`", text):
+        if PATH_LIKE.match(token) and token.endswith(".py"):
+            current_file = token
+        elif re.fullmatch(r"test_\w+", token):
+            if current_file is None:
+                missing.append(f"{token} (no .py file named before it)")
+                continue
+            source = (ROOT / current_file).read_text(encoding="utf-8")
+            if not re.search(rf"^\s*(async\s+)?def {token}\(", source, flags=re.M):
+                missing.append(f"{token} in {current_file}")
+    return missing
+
+
+def test_every_test_the_page_cites_exists_in_the_file_it_names():
+    text = PAGE.read_text(encoding="utf-8")
+    assert re.search(r"`test_\w+`", text), "the page cites no test by name"
+    missing = cited_tests_missing(text)
+    assert not missing, f"docs/LESSONS.md cites tests that do not exist: {missing}"

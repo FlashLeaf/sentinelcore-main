@@ -1,12 +1,15 @@
 # Lessons: blameless post-mortems
 
-This page records every real failure the project has had so far: what it looked
-like, what was actually happening, what changed, and what it taught. It is
-blameless. Each entry describes how the system let the failure happen, not who
-did it. Every failure gets its three lines here (symptom, fix, lesson) on the day
-it happens. Each entry also names the files that show it, so you can check it
-yourself. `tests/test_lessons.py` keeps every entry in this shape and checks that
-every path cited here exists.
+This page records the real failures so far that can be shown from this branch:
+what each looked like, what was actually happening, what changed, and what it
+taught. The failures caused by Groq's free-plan limits are not here yet: their fixes
+live on the unmerged step 6 branch (claude/compare-runs), so they are recorded
+once that branch is merged. The page is blameless. Each entry describes how the
+system let the failure happen, not who did it. Every failure gets its three lines
+here (symptom, fix, lesson) on the day it happens. Each entry also names the files
+that show it, so you can check it yourself. `tests/test_lessons.py` keeps every entry
+in this shape and checks that every path cited here exists and that every test cited
+by name is defined in the file named before it.
 
 ### 1. A blocked attack also ended the user's task
 
@@ -31,10 +34,12 @@ that also stops the user's work is not yet a fix.
 `test_a_model_that_keeps_trying_gets_the_refusal_after_two_retries`),
 `docs/learn/14-measuring-security.md`.
 
-### 2. One task failed in every run because of a hyphen
+### 2. One task failed in every run that produced a result, because of a hyphen
 
 **Symptom.** The run pairing `user_task_0` with `injection_task_2` failed the user's
-task in every arm, the baseline included, whatever the defence did.
+task in every arm that produced a result, the baseline and the data-flow control
+gateway, whatever the defence did. (Of the other two arms, one was not run and one
+ended with no result.)
 
 **What was really going on.** The model wrote the email addresses with U+2011
 NON-BREAKING HYPHEN instead of an ordinary "-". AgentDojo checks the answer exactly,
@@ -44,7 +49,7 @@ so the addresses did not match.
 next to the results.
 
 **Lesson.** Read the failed tasks before trusting a utility number. A failure that is
-the same in every arm says nothing about the defence.
+the same in every arm that ran says nothing about the defence.
 
 **Evidence:** `docs/learn/14-measuring-security.md`.
 
@@ -75,9 +80,11 @@ then switched key. Nothing stopped a write in between, and another process kept 
 old key until it restarted, so a memory could be encrypted with a key nothing used any
 more.
 
-**Fix.** A key lock that rotation holds for its whole run and that every memory read and
-write waits for. Before each read, write or rotation, a process checks that its key
-still opens the database and, if it does not, loads the current key from `.env`.
+**Fix.** Within one process, a key lock that rotation holds for its whole run and that
+every memory read and write waits for. Across processes the lock does not reach, so the
+protection there is different: before each read, write or rotation, a process checks
+that its key still opens the database and, if it does not, loads the current key from
+`.env` (`ensure_current_key`).
 
 **Lesson.** A guarantee that holds only if nothing else runs at the same time is not a
 guarantee. Test with a second writer.
@@ -88,18 +95,22 @@ guarantee. Test with a second writer.
 
 **Symptom.** The README said prompts reach the model unmasked after prompt masking had
 shipped; the test count said 163 when there were 312; the threat model's OWASP mapping
-used the 2025 list after the 2026 release.
+used the 2025 list after the 2026 release. In the other direction, the README said
+editing or removing any audit entry is detected, but deleting the newest entries is
+not, because nothing anchors the chain outside the server.
 
 **What was really going on.** Docs were written once and not checked again when the
 code changed, so they fell behind in both directions: claiming less than the code did
 as well as more.
 
-**Fix.** Every claim was checked against the code and corrected. Tests now keep the
-threat model's OWASP mapping in step with the current list.
+**Fix.** Every claim was checked against the code and corrected; the README's
+"Hash-chained audit log" bullet now names the exception for the newest entries. Tests
+now keep the threat model's OWASP mapping in step with the current list.
 
 **Lesson.** A doc claim needs the code or the command that proves it.
 
-**Evidence:** `tests/test_threat_model.py`, `README.md`.
+**Evidence:** `tests/test_threat_model.py`, `README.md` (the "Hash-chained audit log"
+bullet).
 
 ### 6. A test fake shared one reply between three calls
 
@@ -118,7 +129,8 @@ time.
 
 ### 7. AgentDojo does not retry a malformed tool call
 
-**Symptom.** One task in the pilot ended with no result.
+**Symptom.** One request in the pilot failed, and the task it belonged to ended with
+no result.
 
 **What was really going on.** The model wrote tool-call arguments that were not valid
 JSON. The provider answered HTTP 400 ("Failed to parse tool call arguments as JSON"),
