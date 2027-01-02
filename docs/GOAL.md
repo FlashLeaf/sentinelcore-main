@@ -9,8 +9,7 @@ reads this page first; change it here, in a pull request, when the goal changes.
    content (web pages, emails, tool results) from choosing what an agent does with
    the user's data, measured on public benchmarks, not claimed.
 2. **A learning project**: every piece is built to be understood, and written up in
-   [learn/](learn/README.md) and [LESSONS.md](LESSONS.md), and each change explained
-   by the `explain` skill.
+   [learn/](learn/README.md), [LESSONS.md](LESSONS.md) and [explained/](explained/README.md).
 3. **Portfolio evidence** for roles in AI security, cloud security and detection
    engineering: each change should be something the owner can explain and defend in
    an interview.
