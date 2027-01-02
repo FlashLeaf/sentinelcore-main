@@ -142,3 +142,14 @@ def test_environment_is_checked_with_an_agentdojo_import():
     made = [s for s in before if "python -m venv dojo" in s]
     assert made and before.index(made[0]) < before.index(env[0]), (
         "the step that creates dojo must come before the step that checks it")
+
+
+def test_pip_install_runs_before_the_key_is_in_the_shell():
+    """A package's install or build script can read the environment, so no step that
+    runs pip install may come after the step that puts the API key in the shell."""
+    before = steps(sections(text())["Before you start"])
+    installs = [i for i, s in enumerate(before) if "pip install" in s]
+    keys = [i for i, s in enumerate(before) if "OPENROUTER_API_KEY" in s or "read -rs" in s]
+    assert installs and keys, "Before you start must install the environments and set the key"
+    assert max(installs) < min(keys), (
+        f"step {max(installs) + 1} runs pip install after step {min(keys) + 1} sets the key")

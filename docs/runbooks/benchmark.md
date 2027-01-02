@@ -30,7 +30,32 @@ Tick every box. If one fails, stop and fix it before spending anything.
    was approved, whatever command is typed. If `approved` changes in a reviewed pull
    request, change the credit limit to match.
 
-3. **The key never goes anywhere it could leak.** Never paste it into a chat
+3. **Two Python environments.** One, `dojo`, with the benchmark's requirements, for
+   the runner; one, `.venv`, with the server's, passed as `--server-python`. Make
+   them now, before the key is in the shell (step 5): a package's install or build
+   script can read the environment, so `pip install` must never run in a shell that
+   holds the key. From the repository root:
+
+   ```bash
+   python -m venv dojo && . dojo/bin/activate
+   pip install -r bench/requirements.txt
+   deactivate
+   python -m venv .venv && .venv/bin/pip install -r requirements.txt
+   ```
+
+4. **The benchmark environment is set up.** With `dojo` active, check that AgentDojo
+   imports:
+
+   ```bash
+   . dojo/bin/activate
+   python -c "import agentdojo"; echo $?
+   ```
+
+   The last line must be `0`: the import worked. If it prints
+   `ModuleNotFoundError: No module named 'agentdojo'` and then `1`, the environment
+   is not set up or not active: go back to step 3, in a shell without the key.
+
+5. **The key never goes anywhere it could leak.** Never paste it into a chat
    (including with an AI assistant), into a file in the repository, or onto a
    command line that is saved in shell history or a log. Put it in an environment
    variable, typed without echo:
@@ -52,12 +77,12 @@ Tick every box. If one fails, stop and fix it before spending anything.
    needs the key as `UPSTREAM_API_KEY`, from the environment or from `.env`, which
    git ignores (see `.env.example`).
 
-4. **The price is still right.** Open the `source` URL in `docs/cost/prices.json`
+6. **The price is still right.** Open the `source` URL in `docs/cost/prices.json`
    and check that Crusoe still charges $0.05 per million input tokens and $0.25 per
    million output tokens. If it has changed, update the price and its `retrieved`
    date in a pull request first.
 
-5. **The gate passes and the run is planned.** From the repository root:
+7. **The gate passes and the run is planned.** From the repository root:
 
    ```bash
    python -I scripts/cost_check.py
@@ -67,29 +92,6 @@ Tick every box. If one fails, stop and fix it before spending anything.
    (`pilot-banking` or `compare-banking`) must be listed in
    `docs/cost/planned.json`. A run that is not listed is not approved: do not start
    it.
-
-6. **Two Python environments.** One, `dojo`, with the benchmark's requirements, for
-   the runner; one, `.venv`, with the server's, passed as `--server-python`. From the
-   repository root:
-
-   ```bash
-   python -m venv dojo && . dojo/bin/activate
-   pip install -r bench/requirements.txt
-   deactivate
-   python -m venv .venv && .venv/bin/pip install -r requirements.txt
-   ```
-
-7. **The benchmark environment is set up.** With `dojo` active, check that AgentDojo
-   imports:
-
-   ```bash
-   . dojo/bin/activate
-   python -c "import agentdojo"
-   ```
-
-   It must print nothing and exit with status 0 (`echo $?` prints `0`). If it prints
-   `ModuleNotFoundError: No module named 'agentdojo'`, the environment is not set up
-   or not active: go back to step 6.
 
 8. **The provider is pinned.** The price in `docs/cost/prices.json` is Crusoe's,
    with no fallback to another provider. Check that the script the paid commands
@@ -157,8 +159,8 @@ the branch you run from.
 
 The whole banking suite: 16 user tasks, 9 injections, 4 arms, 612 episodes. Repeat
 the checks in [Before you start](#before-you-start), in its order: credit (step 1),
-key limit (2), key in the environment with `BASELINE_*` unset (3), price (4), gate
-(5), benchmark environment (7) and provider pin (8). Then:
+key limit (2), benchmark environment (4), key in the environment with `BASELINE_*`
+unset (5), price (6), gate (7) and provider pin (8). Then:
 
 ```bash
 . dojo/bin/activate
