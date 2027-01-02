@@ -116,7 +116,7 @@ code makes sense. All steps are in `backend/api/infer.py`, function `infer`.
 | `backend/llm/` | Talking to a model; building context from memory |
 | `backend/tee/` | A *simulated* trusted execution environment (no real hardware) |
 | `dashboard/streamlit_app.py` | An admin dashboard that calls the API |
-| `tests/` | 331 tests (28 December 2026); see [tests/README.md](../../tests/README.md) |
+| `tests/` | 339 tests (2 January 2027); see [tests/README.md](../../tests/README.md) |
 | `generate_key.py`, `create_admin.py` | Setup scripts |
 | `docs/` | Roadmap, architecture, threat model, this guide |
 

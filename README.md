@@ -181,8 +181,9 @@ python -m pytest
 ruff check .
 ```
 
-331 tests (28 December 2026), run by CI on Python 3.11 and 3.13 together with `ruff`
-and `pip-audit`. A cost gate (`python -I scripts/cost_check.py`) checks that every paid
+339 tests (2 January 2027), run by CI on Python 3.11 and 3.13 together with `ruff`
+and `pip-audit`. Changes can be built and cross-checked by a team of Claude agents
+([docs/agent-team.md](docs/agent-team.md)). A cost gate (`python -I scripts/cost_check.py`) checks that every paid
 benchmark run is priced and inside an approved budget; see [docs/cost.md](docs/cost.md).
 Most go through the HTTP API; key handling and restarts are tested in real
 subprocesses. A deprecation warning raised from `backend/` fails the run.

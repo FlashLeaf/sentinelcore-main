@@ -30,6 +30,12 @@ We welcome enhancement suggestions! Please create an issue with:
 7. Push to the branch (`git push origin feature/amazing-feature`)
 8. Open a Pull Request
 
+### Working with Claude Code
+
+The `agent-team` skill (`/agent-team` in Claude Code) builds a change with a team of
+agents: a lead splits the work, workers build it test-first, and a reviewer, a checker
+and a monitor who did not write it verify it. See [docs/agent-team.md](docs/agent-team.md).
+
 ## 📝 Code Style
 
 - Follow PEP 8 for Python code

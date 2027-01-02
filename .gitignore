@@ -89,3 +89,7 @@ dmypy.json
 sentinelcore.db
 test_*.db
 runs/
+
+# Agent team: the shared board and Playwright MCP output
+.agent-board/
+.playwright-mcp/

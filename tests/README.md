@@ -10,7 +10,7 @@ and a copy of `rules.json`, so tests never touch your real data or policy file.
 Most tests go through the HTTP API with FastAPI's `TestClient`; startup and restart
 behaviour (missing or wrong keys) runs the app in real subprocesses.
 
-Every one of the 29 test files is listed here. Values that look like personal
+Every one of the 30 test files is listed here. Values that look like personal
 data (names, Aadhaar numbers, card numbers) are made up.
 
 **Core and API**
@@ -67,4 +67,5 @@ data (names, Aadhaar numbers, card numbers) are made up.
 |---|---|
 | `test_bench_rules.py` | The benchmark's "no masking" rules are valid and mask nothing; the shipped policies all protect |
 | `test_cost_gate.py` | The cost gate: runs priced, budgets approved and capped, unpriced models and Terraform refused, budget changes checked against the base branch |
+| `test_agent_team.py` | The agent-team skill: every role defined, only workers can edit code, the board and browser output kept out of git, Playwright MCP pinned |
 | `test_threat_model.py` | Every threat maps to the OWASP GenAI LLM Top 10 2026, the tables agree, and all ten entries are accounted for |
