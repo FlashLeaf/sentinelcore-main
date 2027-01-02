@@ -67,6 +67,7 @@ Found in the code review of 23 December 2026:
 - [x] Redact input before it reaches the model (#3): done by prompt masking in Phase 1
 - [ ] Compare no defence, block-everything and data-flow control on AgentDojo
 - [x] A cost gate in CI: every paid benchmark run is declared, priced from a dated source and inside an approved budget per phase ([cost.md](cost.md))
+- [x] An agent-team skill: a lead, workers in their own worktrees, and an independent reviewer, checker (with Playwright MCP) and monitor sharing one board ([agent-team.md](agent-team.md))
 
 Found by comparing with a 2027 AI security engineering learning path:
 

@@ -89,3 +89,8 @@ dmypy.json
 sentinelcore.db
 test_*.db
 runs/
+
+# Agent team: the shared board, Playwright MCP output and the workers' worktrees
+.agent-board/
+.playwright-mcp/
+.claude/worktrees/

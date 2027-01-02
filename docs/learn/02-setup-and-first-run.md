@@ -90,7 +90,7 @@ always creates an ordinary user (chapter 5 explains why).
 ## Try it: the tests
 
 ```bash
-python -m pytest          # about two minutes; 331 tests
+python -m pytest          # about two minutes; 339 tests
 ruff check .              # code style and common bugs
 ```
 
